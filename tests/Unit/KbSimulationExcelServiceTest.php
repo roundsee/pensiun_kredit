@@ -272,6 +272,7 @@ class KbSimulationExcelServiceTest extends TestCase
 
         $this->assertSame(100000.0, round((float) $resultKb['simpanan_pokok'], 2));
         $this->assertEqualsWithDelta(100000.0, (float) $resultKb['total_biaya'] - (float) $baseKb['total_biaya'], 0.01);
+        $this->assertEqualsWithDelta(100000.0, (float) $baseKb['terima_bersih'] - (float) $resultKb['terima_bersih'], 0.01);
 
         $baseMantap = $service->calculate([
             'produk' => 'Platinum',

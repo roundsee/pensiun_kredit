@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DataSimulasi;
 use App\Models\ProductStruct;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -60,6 +61,81 @@ class PublicSimulationRouteTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('"simpanan_pokok":25000', false);
+    }
+
+    public function test_public_simulation_form_includes_simpanan_pokok_input(): void
+    {
+        $response = $this->get('/simulasi');
+
+        $response->assertOk();
+        $response->assertSee('SIMPANAN POKOK');
+        $response->assertSee("key: 'simpanan_pokok'", false);
+        $response->assertSee('simpanan_pokok: this.form.simpanan_pokok', false);
+    }
+
+    public function test_calculation_uses_product_simpanan_pokok_when_input_is_omitted(): void
+    {
+        ProductStruct::query()->updateOrCreate(
+            ['produk' => 'KB-Platinum-Sendiri'],
+            ['simpanan_pokok' => 100000]
+        );
+
+        $payload = [
+            'produk' => 'Platinum',
+            'jenis_pensiun' => 'Sendiri',
+            'bank_tujuan' => 'KB',
+            'tanggal_lahir' => '1956-06-02',
+            'tanggal_simulasi' => '2026-08-26',
+            'instansi' => 'TASPEN',
+            'gaji_pensiun' => 5000000,
+            'angsuran_lainnya' => 1500000,
+            'tenor' => 60,
+            'plafond' => 200000000,
+            'blokir_angsuran' => 1,
+            'pelunasan' => 0,
+        ];
+
+        $response = $this->postJson('/simulasi-kb/calculate', $payload);
+        $explicitZero = $this->postJson('/simulasi-kb/calculate', $payload + ['simpanan_pokok' => 0]);
+
+        $response->assertOk();
+        $response->assertJsonPath('data.simpanan_pokok', 100000);
+        $this->assertEqualsWithDelta(
+            100000.0,
+            (float) $response->json('data.total_biaya') - (float) $explicitZero->json('data.total_biaya'),
+            0.01
+        );
+        $this->assertEqualsWithDelta(
+            (float) $response->json('data.plafond') - (float) $response->json('data.total_biaya'),
+            (float) $response->json('data.terima_bersih'),
+            0.01
+        );
+    }
+
+    public function test_pdf_menampilkan_extra_premi(): void
+    {
+        $sim = new DataSimulasi();
+        foreach ([
+            'gaji_pensiun', 'angsuran_lain', 'sisa_gaji_saat_pengajuan', 'plafond_max',
+            'plafond', 'blokir_angsuran', 'angsuran', 'biaya_adm_angs', 'total_angsuran',
+            'provisi', 'administrasi', 'asuransi', 'amount_blokir_angsuran',
+            'simpanan_pokok', 'pelunasan', 'tata_laksana', 'total_biaya',
+            'sisa_gaji_akhir', 'terima_bersih',
+        ] as $field) {
+            $sim->{$field} = 0;
+        }
+        $sim->produk = 'Platinum';
+        $sim->extra_premi = 125000;
+        $sim->created_at = now();
+
+        $html = view('products.simulasifordownload', [
+            'sim' => $sim,
+            'logo' => '',
+            'generatedAt' => now(),
+        ])->render();
+
+        $this->assertStringContainsString('Extra Premi', $html);
+        $this->assertStringContainsString('125.000', $html);
     }
 
     public function test_kb_calculation_endpoint_is_accessible_without_login(): void

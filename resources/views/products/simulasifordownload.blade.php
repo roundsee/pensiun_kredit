@@ -147,9 +147,7 @@
       <tr><td class="label">Provisi</td><td>{{ number_format($sim->provisi, 0, ',', '.') }}</td></tr>
       <tr><td class="label">Administrasi</td><td>{{ number_format($sim->administrasi, 0, ',', '.') }}</td></tr>
       <tr><td class="label">Asuransi</td><td>{{ number_format($sim->asuransi, 0, ',', '.') }}</td></tr>
-      @if($sim->product_kode == "SK-KB" || $sim->produk =="REGULAR")
-        <tr><td class="label">Extra Premi</td><td>{{ number_format($sim->xtrapremi, 0, ',', '.') }}</td></tr>
-      @endif
+      <tr><td class="label">Extra Premi</td><td>{{ number_format((float) ($sim->extra_premi ?? 0), 0, ',', '.') }}</td></tr>
       <tr><td class="label">Blokir Angsuran</td><td>{{ number_format($sim->amount_blokir_angsuran, 0, ',', '.') }}</td></tr>
       <tr><td class="label">Simpanan Pokok</td><td>{{ number_format($sim->simpanan_pokok, 0, ',', '.') }}</td></tr>
       <tr><td class="label">Pelunasan</td><td class="highlight">{{ number_format($sim->pelunasan, 0, ',', '.') }}</td></tr>

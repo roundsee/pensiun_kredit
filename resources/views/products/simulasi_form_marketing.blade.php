@@ -192,6 +192,7 @@ function kbSimulasiForm() {
             instansi: 'TASPEN',
             gaji_pensiun: '',
             angsuran_lainnya: '',
+            simpanan_pokok: '',
             blokir_angsuran: '1',
             rate_percent_override: 16, // Fixed default 16%
             admin_angsuran_percent_override: 10, // Fixed default 10%
@@ -236,6 +237,7 @@ function kbSimulasiForm() {
     { cell: 'E38', label: 'ASURANSI', type: 'output', key: 'asuransi', format: 'currency' },
     { cell: 'E39', label: 'Extra Premi', type: 'output', key: 'extra_premi', format: 'currency' },
     { cell: 'E40', label: 'BLOKIR AMOUNT', type: 'output', key: 'amount_blokir_angsuran', format: 'currency' },
+    { cell: 'E39A', label: 'SIMPANAN POKOK', type: 'number', key: 'simpanan_pokok' },
     { cell: 'E41', label: '', type: 'blank' },
     { cell: 'E42', label: 'TATA LAKSANA', type: 'output', key: 'tata_laksana', format: 'currency' },
     { cell: 'E43', label: 'PELUNASAN', type: 'integer', key: 'pelunasan' },
@@ -286,7 +288,7 @@ function kbSimulasiForm() {
                 'form.produk', 'form.jenis_pensiun', 'form.mutasi', 'form.bank_tujuan','form.bank_asal',
                 'form.nama_debitur', 'form.tanggal_simulasi', 'form.tanggal_lahir',
                 'form.nomor_pensiun', 'form.instansi', 'form.gaji_pensiun',
-                'form.angsuran_lainnya', 'form.blokir_angsuran', 'form.rate_percent_override',
+                'form.angsuran_lainnya', 'form.simpanan_pokok', 'form.blokir_angsuran', 'form.rate_percent_override',
                 'form.admin_angsuran_percent_override', 'form.tenor', 'form.plafond',
                 'form.pelunasan', 'form.nama_marketing', 'form.kode_area',
                 'form.keterangan',
@@ -442,6 +444,7 @@ function kbSimulasiForm() {
             }
 
             this.applyAutoProdukByAge();
+            this.applySimpananPokokDefault();
 
             // Tetapkan nilai override secara pasti jika belum terisi dari edit data
             if (this.form.rate_percent_override === '' || this.form.rate_percent_override === null) {
@@ -459,6 +462,29 @@ function kbSimulasiForm() {
             }
             if (this.form.admin_angsuran_percent_override === '' || this.form.admin_angsuran_percent_override === null || typeof this.form.admin_angsuran_percent_override === 'undefined') {
                 this.form.admin_angsuran_percent_override = 10;
+            }
+        },
+
+        getProductStruct() {
+            const keys = [
+                `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`,
+                `${this.form.produk}-${this.form.jenis_pensiun}`,
+                String(this.form.produk || ''),
+            ];
+            for (const key of keys) {
+                const struct = this.productStructs && this.productStructs[key];
+                if (struct) return struct;
+            }
+            return null;
+        },
+
+        applySimpananPokokDefault() {
+            const value = this.form.simpanan_pokok;
+            if (value !== '' && value !== null && typeof value !== 'undefined') return;
+
+            const struct = this.getProductStruct();
+            if (struct && typeof struct.simpanan_pokok !== 'undefined') {
+                this.form.simpanan_pokok = Number(struct.simpanan_pokok || 0);
             }
         },
 
@@ -925,6 +951,7 @@ function kbSimulasiForm() {
                         instansi: this.form.instansi,
                         gaji_pensiun: this.form.gaji_pensiun,
                         angsuran_lainnya: this.form.angsuran_lainnya,
+                        simpanan_pokok: this.form.simpanan_pokok,
                         blokir_angsuran: this.form.blokir_angsuran,
                         pelunasan: this.form.pelunasan,
                         nomor_hp: this.form.nomor_hp

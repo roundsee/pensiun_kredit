@@ -71,7 +71,9 @@ class KbSimulationExcelService
             'instansi' => 'TASPEN',
             'gaji_pensiun' => 0,
             'angsuran_lainnya' => 0,
-            'simpanan_pokok' => 0,
+            // Null agar engine bisa memakai simpanan_pokok dari product struct
+            // ketika client tidak mengirim field ini.
+            'simpanan_pokok' => null,
             'tenor' => null,
             'plafond' => null,
             'nama_marketing' => '-',
@@ -236,7 +238,13 @@ class KbSimulationExcelService
         ) ?? 0;
 
         $angsuranLainnya = (float) ($input['angsuran_lainnya'] ?? 0);
-        $simpananPokok = (float) ($input['simpanan_pokok'] ?? 0);
+        $simpananPokokInput = $input['simpanan_pokok'] ?? null;
+        // Simpanan pokok adalah biaya bawaan produk. Jika client tidak mengirim
+        // nilainya (mis. form simulasi marketing / mobile), ambil dari product struct.
+        // Nilai 0 yang dikirim eksplisit tetap dihormati.
+        $simpananPokok = ($simpananPokokInput === null || $simpananPokokInput === '')
+            ? (float) ($struct?->simpanan_pokok ?? 0)
+            : (float) $simpananPokokInput;
         $gajiPensiun = (float) ($input['gaji_pensiun'] ?? 0);
         $sisaGajiSaatPengajuan = max(0.0, $gajiPensiun - $angsuranLainnya);
 
