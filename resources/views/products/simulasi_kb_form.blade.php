@@ -200,7 +200,7 @@ function kbSimulasiForm() {
         permissions,
         editDataSimulasiId: initialData && initialData.id ? Number(initialData.id) : null,
         form: {
-            pendana: 'Kosong',
+            pendana: '-',
             produk: '',
             jenis_pensiun: 'Sendiri',
             mutasi: 'Non Mutasi',
@@ -231,17 +231,17 @@ function kbSimulasiForm() {
         mutasiOptions: ['Mutasi', 'Non Mutasi'],
         blokirOptions: ['1', '2', '3', '4', '5'],
         instansiOptions: ['TASPEN', 'ASABRI'],
-        pendanaOptions: ['Kosong', 'BPRKS'],
+        pendanaOptions: ['-', 'BPRKS'],
         bprksProdukMap: {
             'BPRKS-PLATINUM-SENDIRI': 'Sendiri',
             'BPRKS-PLATINUM-JANDA': 'Janda',
             'BPRKS-PLATINUM-DUDA': 'Duda',
         },
-        appliedPendana: 'Kosong',
+        appliedPendana: '-',
         excelRows: [
-            { cell: 'E09', label: 'Pendana', type: 'select', key: 'pendana', optionsKey: 'pendana' },
             { cell: 'E10', label: 'Produk', type: 'select', key: 'produk', optionsKey: 'produk', allowEmpty: true },
             { cell: 'E11', label: 'Jenis Pensiun', type: 'select', key: 'jenis_pensiun', optionsKey: 'jenis_pensiun' },
+            { cell: 'E11A', label: 'Pendana', type: 'select', key: 'pendana', optionsKey: 'pendana' },
             { cell: 'E12', label: 'Mutasi', type: 'select', key: 'mutasi', optionsKey: 'mutasi' },
             //{ cell: 'E13', label: 'Bank Asal', type: 'output', key: 'bank_asal', format: 'text', staticValue: 'BANK BUKOPIN' },
             { cell: 'E13', label: 'Bank Asal', type: 'select', key: 'bank_asal', optionsKey: 'bank_asal', allowEmpty: true },
@@ -421,7 +421,7 @@ function kbSimulasiForm() {
                 this.form.blokir_angsuran = String(initialData.blokir_angsuran);
             }
 
-            this.form.pendana = this.isBprksProduk(this.form.produk) ? 'BPRKS' : 'Kosong';
+            this.form.pendana = this.isBprksProduk(this.form.produk) ? 'BPRKS' : '-';
         },
 
         isBprks() {
