@@ -89,7 +89,7 @@
                                     <tr :class="row.type === 'section' ? 'kb-sheet-section' : ''">
                                         <td class="kb-cell-label" x-text="row.label"></td>
                                         <td class="kb-cell-value">
-                                            <template x-if="row.type === 'select'">
+                                            <template x-if="row.type === 'select' || isTenorSelectRow(row)">
                                                 <select class="form-select form-select-sm kb-sheet-input" x-model="form[row.key]" :disabled="isInputDisabled(row)" @keydown.enter.prevent="onInputEnter(row, $event)">
                                                     <option value="" x-show="row.allowEmpty" :selected="isEmptyOptionSelected(row)">Pilih</option>
                                                     <template x-for="item in getRowOptions(row)" :key="row.cell + '_' + item">
@@ -106,7 +106,7 @@
                                             <template x-if="row.type === 'number'">
                                                 <input type="number" class="form-control form-control-sm kb-sheet-input" step="any" x-model.lazy="form[row.key]" :disabled="isInputDisabled(row)" @input="onInputLive(row, $event)" @change="onInputCommit(row, $event)" @blur="onInputCommit(row, $event)" @keydown.enter.prevent="onInputEnter(row, $event)">
                                             </template>
-                                            <template x-if="row.type === 'integer'">
+                                            <template x-if="row.type === 'integer' && !isTenorSelectRow(row)">
                                                 <input type="number" class="form-control form-control-sm kb-sheet-input" step="1" x-model.lazy="form[row.key]" :disabled="isInputDisabled(row)" @input="onInputLive(row, $event)" @change="onInputCommit(row, $event)" @blur="onInputCommit(row, $event)" @keydown.enter.prevent="onInputEnter(row, $event)">
                                             </template>
                                             <template x-if="row.type === 'output'">
@@ -200,6 +200,7 @@ function kbSimulasiForm() {
         permissions,
         editDataSimulasiId: initialData && initialData.id ? Number(initialData.id) : null,
         form: {
+            pendana: 'Kosong',
             produk: '',
             jenis_pensiun: 'Sendiri',
             mutasi: 'Non Mutasi',
@@ -230,7 +231,15 @@ function kbSimulasiForm() {
         mutasiOptions: ['Mutasi', 'Non Mutasi'],
         blokirOptions: ['1', '2', '3', '4', '5'],
         instansiOptions: ['TASPEN', 'ASABRI'],
+        pendanaOptions: ['Kosong', 'BPRKS'],
+        bprksProdukMap: {
+            'BPRKS-PLATINUM-SENDIRI': 'Sendiri',
+            'BPRKS-PLATINUM-JANDA': 'Janda',
+            'BPRKS-PLATINUM-DUDA': 'Duda',
+        },
+        appliedPendana: 'Kosong',
         excelRows: [
+            { cell: 'E09', label: 'Pendana', type: 'select', key: 'pendana', optionsKey: 'pendana' },
             { cell: 'E10', label: 'Produk', type: 'select', key: 'produk', optionsKey: 'produk', allowEmpty: true },
             { cell: 'E11', label: 'Jenis Pensiun', type: 'select', key: 'jenis_pensiun', optionsKey: 'jenis_pensiun' },
             { cell: 'E12', label: 'Mutasi', type: 'select', key: 'mutasi', optionsKey: 'mutasi' },
@@ -252,7 +261,7 @@ function kbSimulasiForm() {
             { cell: 'E26', label: 'Tenor Max', type: 'output', key: 'tenor_max', format: 'months' },
             { cell: 'E26A', label: 'Rate (%) Override', type: 'number', key: 'rate_percent_override', onlyRoleCanEditPricing: true },
             { cell: 'E26B', label: 'Adm Angsuran (%) Override', type: 'number', key: 'admin_angsuran_percent_override', onlyRoleCanEditPricing: true },
-            { cell: 'E28', label: 'Tenor', type: 'integer', key: 'tenor' },
+            { cell: 'E28', label: 'Tenor', type: 'integer', key: 'tenor', allowEmpty: true },
             { cell: 'E27', label: 'Plafond Max', type: 'output', key: 'plafond_max', format: 'currency' },
             { cell: 'E29', label: 'Plafond', type: 'integer', key: 'plafond' },
             { cell: 'E30', label: 'Blokir', type: 'select', key: 'blokir_angsuran', optionsKey: 'blokir' },
@@ -310,12 +319,13 @@ function kbSimulasiForm() {
 
         init() {
             this.applyInitialData();
+            this.appliedPendana = this.form.pendana;
             this.applyGoalSeekerTransferData();
             this.applyInitialDefaults();
             this.syncAllSelectValues();
 
             const watchedPaths = [
-                'form.produk', 'form.jenis_pensiun', 'form.mutasi', 'form.bank_tujuan','form.bank_asal',
+                'form.pendana', 'form.produk', 'form.jenis_pensiun', 'form.mutasi', 'form.bank_tujuan','form.bank_asal',
                 'form.nama_debitur', 'form.tanggal_simulasi', 'form.tanggal_lahir',
                 'form.nomor_pensiun', 'form.instansi', 'form.gaji_pensiun',
                 'form.angsuran_lainnya', 'form.simpanan_pokok', 'form.blokir_angsuran', 'form.rate_percent_override',
@@ -410,6 +420,75 @@ function kbSimulasiForm() {
             if (initialData.blokir_angsuran !== null && initialData.blokir_angsuran !== undefined) {
                 this.form.blokir_angsuran = String(initialData.blokir_angsuran);
             }
+
+            this.form.pendana = this.isBprksProduk(this.form.produk) ? 'BPRKS' : 'Kosong';
+        },
+
+        isBprks() {
+            return String(this.form.pendana || '').trim().toUpperCase() === 'BPRKS';
+        },
+
+        isBprksProduk(value) {
+            return Object.keys(this.bprksProdukMap).includes(String(value || '').trim().toUpperCase());
+        },
+
+        getProductKey() {
+            if (this.isBprks()) {
+                return String(this.form.produk || '').trim().toUpperCase();
+            }
+            return `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
+        },
+
+        getStruct() {
+            if (!this.productStructs) return null;
+            const key = this.getProductKey();
+            if (!key) return null;
+            if (this.productStructs[key]) return this.productStructs[key];
+
+            const matchedKey = Object.keys(this.productStructs).find((item) => item.toUpperCase() === key.toUpperCase());
+            return matchedKey ? this.productStructs[matchedKey] : null;
+        },
+
+        applyPendanaRules() {
+            const switched = this.form.pendana !== this.appliedPendana;
+            if (switched) {
+                this.appliedPendana = this.form.pendana;
+                this.form.rate_percent_override = '';
+                this.form.admin_angsuran_percent_override = '';
+                this.form.simpanan_pokok = '';
+
+                const tenorValue = Number(this.form.tenor);
+                if (this.isBprks() && this.form.tenor !== '' && (!Number.isFinite(tenorValue) || tenorValue % 12 !== 0)) {
+                    this.form.tenor = '';
+                }
+            }
+
+            if (this.isBprks()) {
+                if (!this.isBprksProduk(this.form.produk)) {
+                    this.form.produk = Object.keys(this.bprksProdukMap)[0];
+                }
+                this.form.produk = String(this.form.produk).trim().toUpperCase();
+                this.form.jenis_pensiun = this.bprksProdukMap[this.form.produk];
+            } else if (this.isBprksProduk(this.form.produk)) {
+                this.form.produk = '';
+            }
+        },
+
+        isTenorSelectRow(row) {
+            return Boolean(row && row.key === 'tenor' && this.isBprks());
+        },
+
+        getBprksTenorOptions() {
+            const struct = this.getStruct();
+            const max = Number(this.realtimeTenorMaxValue) > 0
+                ? Number(this.realtimeTenorMaxValue)
+                : Number(struct?.tenor_max || 0);
+
+            const options = [];
+            for (let tenor = 12; tenor <= max; tenor += 12) {
+                options.push(tenor);
+            }
+            return options;
         },
 
         applyGoalSeekerTransferData() {
@@ -513,11 +592,8 @@ function kbSimulasiForm() {
 
             this.applyAutoProdukByAge();
             
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-           console.log('Applying initial defaults for productKey:', productKey);
-            if (this.form.produk && this.productStructs[productKey]) {
-                const struct = this.productStructs[productKey];
-                console.log('Found product struct:', struct);
+            const struct = this.getStruct();
+            if (this.form.produk && struct) {
                 
                 if ((this.form.rate_percent_override === '' || this.form.rate_percent_override === null) && struct.rate_percent !== undefined) {
                     this.form.rate_percent_override = Math.round(Number(struct.rate_percent * 100));
@@ -536,9 +612,8 @@ function kbSimulasiForm() {
         },
 
         updateRateDefaults() {
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            if (this.form.produk && this.productStructs && this.productStructs[productKey]) {
-                const struct = this.productStructs[productKey];
+            const struct = this.getStruct();
+            if (this.form.produk && struct) {
                 
                 if ((this.form.rate_percent_override === null || this.form.rate_percent_override === '' || typeof this.form.rate_percent_override === 'undefined') && struct.rate_percent !== undefined) {
                     this.form.rate_percent_override = Math.round(Number(struct.rate_percent * 100));
@@ -565,8 +640,7 @@ function kbSimulasiForm() {
         },
 
         getMaxExtFeePercent() {
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            const struct = this.productStructs ? this.productStructs[productKey] : null;
+            const struct = this.getStruct();
             if (!struct) return null;
 
             const raw = struct.max_ext_fee;
@@ -620,6 +694,8 @@ function kbSimulasiForm() {
         },
 
         applyAutoProdukByAge() {
+            if (this.isBprks()) return;
+
             const produkOptions = Array.isArray(this.options.produk) ? this.options.produk : [];
             if (produkOptions.length === 0) return;
 
@@ -640,6 +716,7 @@ function kbSimulasiForm() {
 
         onFormChanged() {
             console.log('Form changed:', this.form);
+            this.applyPendanaRules();
             this.applyInitialDefaults();
             this.applySpecialBlokirRule();
             this.applyAutoProdukByAge();
@@ -922,9 +999,8 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
                 return;
             }
 
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            const struct = this.productStructs[productKey] || null;
-            console.log('Recalculating tenor max for productKey:', productKey, 'with struct:', struct);
+            const struct = this.getStruct();
+            console.log('Recalculating tenor max with struct:', struct);
             if (!struct || !struct.tenor_max || !struct.usia_max) {
                 this.tenorMaxText = '-';
                 this.realtimeTenorMaxValue = 0;
@@ -957,9 +1033,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
         },
 
         recalculateRealtimePlafondMax() {
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            console.log('Recalculating plafond max for productKey:', productKey);
-            const struct = this.productStructs[productKey] || null;
+            const struct = this.getStruct();
             if (!struct) {
                 this.plafondMaxText = '-';
                 return;
@@ -1330,7 +1404,11 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
 },
 
         getRowOptions(row) {
-            if (!row || !row.optionsKey) return [];
+            if (!row) return [];
+            if (row.key === 'tenor') return this.getBprksTenorOptions();
+            if (row.key === 'produk' && this.isBprks()) return Object.keys(this.bprksProdukMap);
+            if (!row.optionsKey) return [];
+            if (row.optionsKey === 'pendana') return this.pendanaOptions;
             if (row.optionsKey === 'mutasi') return this.mutasiOptions;
             if (row.optionsKey === 'blokir') return this.blokirOptions;
             if (row.optionsKey === 'instansi') return this.instansiOptions;
@@ -1353,7 +1431,10 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
         
         isInputDisabled(row) { 
             if (row && row.key === 'produk') {
-                return true;
+                return !this.isBprks();
+            }
+            if (row && row.key === 'jenis_pensiun') {
+                return this.isBprks();
             }
             if (row.onlyRoleCanEditPricing && !this.permissions.can_edit_pricing) {
                 return true;
