@@ -416,7 +416,12 @@ function kbSimulasiForm() {
                 this.form.blokir_angsuran = String(initialData.blokir_angsuran);
             }
 
-            this.form.pendana = this.isBprksProduk(this.form.produk) ? 'BPRKS' : '-';
+            if (this.isBprksProduk(this.form.produk)) {
+                this.form.produk = 'Platinum';
+                this.form.pendana = 'BPRKS';
+            } else {
+                this.form.pendana = '-';
+            }
         },
 
         isBprks() {
@@ -427,23 +432,16 @@ function kbSimulasiForm() {
             return String(value || '').trim().toUpperCase().startsWith('BPRKS-');
         },
 
-        getBprksProdukOptions() {
-            const bank = String(this.form.bank_tujuan || '').trim().toUpperCase();
-            return Object.keys(this.productStructs || {}).filter((key) => {
-                const upper = key.toUpperCase();
-                if (!upper.startsWith('BPRKS-')) return false;
-                return !bank || upper.startsWith(`BPRKS-${bank}-`);
-            });
-        },
-
-        getJenisFromBprksProduk(value) {
-            const last = String(value || '').trim().split('-').pop().toLowerCase();
-            return last ? last.charAt(0).toUpperCase() + last.slice(1) : '';
+        getSubmitProduk() {
+            if (!this.isBprks()) {
+                return this.form.produk;
+            }
+            return `BPRKS-${String(this.form.bank_tujuan || '').trim()}-${String(this.form.produk || '').trim().toUpperCase()}-${String(this.form.jenis_pensiun || '').trim().toUpperCase()}`;
         },
 
         getProductKey() {
             if (this.isBprks()) {
-                return String(this.form.produk || '').trim();
+                return this.getSubmitProduk();
             }
             return `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
         },
@@ -473,17 +471,7 @@ function kbSimulasiForm() {
             }
 
             if (this.isBprks()) {
-                const produkOptions = this.getBprksProdukOptions();
-                const current = String(this.form.produk || '').trim().toUpperCase();
-                const matched = produkOptions.find((item) => item.toUpperCase() === current);
-                this.form.produk = matched ?? produkOptions[0] ?? '';
-
-                const jenis = this.getJenisFromBprksProduk(this.form.produk);
-                if (jenis) {
-                    this.form.jenis_pensiun = jenis;
-                }
-            } else if (this.isBprksProduk(this.form.produk)) {
-                this.form.produk = '';
+                this.form.produk = 'Platinum';
             }
         },
 
@@ -1168,7 +1156,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
                         'X-CSRF-TOKEN': csrf
                     },
                     body: JSON.stringify({
-                        produk: this.form.produk,
+                        produk: this.getSubmitProduk(),
                         jenis_pensiun: this.form.jenis_pensiun,
                         bank_asal: this.form.bank_asal,
                         bank_tujuan: this.form.bank_tujuan,
@@ -1302,6 +1290,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
             tata_laksana_plus_percent_override: this.isExtTataLaksanaAllowed()
                 ? this.form.tata_laksana_plus_percent_override
                 : '',
+            produk: this.getSubmitProduk(),
             nama_debitur: this.form.nama_debitur,
             extra_premi: this.form.extra_premi || this.hasil.extra_premi || 0,
             nomor_pensiun: this.form.nomor_pensiun,
@@ -1419,7 +1408,6 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
         getRowOptions(row) {
             if (!row) return [];
             if (row.key === 'tenor') return this.getBprksTenorOptions();
-            if (row.key === 'produk' && this.isBprks()) return this.getBprksProdukOptions();
             if (!row.optionsKey) return [];
             if (row.optionsKey === 'pendana') return this.pendanaOptions;
             if (row.optionsKey === 'mutasi') return this.mutasiOptions;
@@ -1444,10 +1432,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
         
         isInputDisabled(row) { 
             if (row && row.key === 'produk') {
-                return !this.isBprks();
-            }
-            if (row && row.key === 'jenis_pensiun') {
-                return this.isBprks();
+                return true;
             }
             if (row.onlyRoleCanEditPricing && !this.permissions.can_edit_pricing) {
                 return true;
