@@ -232,11 +232,6 @@ function kbSimulasiForm() {
         blokirOptions: ['1', '2', '3', '4', '5'],
         instansiOptions: ['TASPEN', 'ASABRI'],
         pendanaOptions: ['-', 'BPRKS'],
-        bprksProdukMap: {
-            'BPRKS-PLATINUM-SENDIRI': 'Sendiri',
-            'BPRKS-PLATINUM-JANDA': 'Janda',
-            'BPRKS-PLATINUM-DUDA': 'Duda',
-        },
         appliedPendana: '-',
         excelRows: [
             { cell: 'E10', label: 'Produk', type: 'select', key: 'produk', optionsKey: 'produk', allowEmpty: true },
@@ -429,12 +424,26 @@ function kbSimulasiForm() {
         },
 
         isBprksProduk(value) {
-            return Object.keys(this.bprksProdukMap).includes(String(value || '').trim().toUpperCase());
+            return String(value || '').trim().toUpperCase().startsWith('BPRKS-');
+        },
+
+        getBprksProdukOptions() {
+            const bank = String(this.form.bank_tujuan || '').trim().toUpperCase();
+            return Object.keys(this.productStructs || {}).filter((key) => {
+                const upper = key.toUpperCase();
+                if (!upper.startsWith('BPRKS-')) return false;
+                return !bank || upper.startsWith(`BPRKS-${bank}-`);
+            });
+        },
+
+        getJenisFromBprksProduk(value) {
+            const last = String(value || '').trim().split('-').pop().toLowerCase();
+            return last ? last.charAt(0).toUpperCase() + last.slice(1) : '';
         },
 
         getProductKey() {
             if (this.isBprks()) {
-                return String(this.form.produk || '').trim().toUpperCase();
+                return String(this.form.produk || '').trim();
             }
             return `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
         },
@@ -464,11 +473,15 @@ function kbSimulasiForm() {
             }
 
             if (this.isBprks()) {
-                if (!this.isBprksProduk(this.form.produk)) {
-                    this.form.produk = Object.keys(this.bprksProdukMap)[0];
+                const produkOptions = this.getBprksProdukOptions();
+                const current = String(this.form.produk || '').trim().toUpperCase();
+                const matched = produkOptions.find((item) => item.toUpperCase() === current);
+                this.form.produk = matched ?? produkOptions[0] ?? '';
+
+                const jenis = this.getJenisFromBprksProduk(this.form.produk);
+                if (jenis) {
+                    this.form.jenis_pensiun = jenis;
                 }
-                this.form.produk = String(this.form.produk).trim().toUpperCase();
-                this.form.jenis_pensiun = this.bprksProdukMap[this.form.produk];
             } else if (this.isBprksProduk(this.form.produk)) {
                 this.form.produk = '';
             }
@@ -1406,7 +1419,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
         getRowOptions(row) {
             if (!row) return [];
             if (row.key === 'tenor') return this.getBprksTenorOptions();
-            if (row.key === 'produk' && this.isBprks()) return Object.keys(this.bprksProdukMap);
+            if (row.key === 'produk' && this.isBprks()) return this.getBprksProdukOptions();
             if (!row.optionsKey) return [];
             if (row.optionsKey === 'pendana') return this.pendanaOptions;
             if (row.optionsKey === 'mutasi') return this.mutasiOptions;
