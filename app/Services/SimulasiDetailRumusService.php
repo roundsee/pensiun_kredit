@@ -13,10 +13,38 @@ class SimulasiDetailRumusService
 
     public const SISA_GAJI_MINIMAL = 110000.0;
 
+    /** @var array<int, string> */
+    private const PRODUCT_STRUCT_CURRENCY_FIELDS = [
+        'plafond_min', 'plafond_max', 'taspen', 'asabri', 'data_maintenance', 'simpanan_pokok',
+    ];
+
+    /** @var array<int, string> */
+    private const PRODUCT_STRUCT_PERCENT_FIELDS = [
+        'rate_percent', 'provisi_percent', 'admin_percent', 'admin_angsuran_percent',
+        'dbr_percent', 'tata_laksana', 'tata_laksana_plus_percent', 'max_ext_fee',
+    ];
+
+    /** @var array<int, string> */
+    private const PRODUCT_STRUCT_INTEGER_FIELDS = [
+        'tenor_max', 'usia_masuk_min', 'usia_masuk_max', 'usia_max',
+        'blokir_angsuran', 'sort_order',
+    ];
+
+    /** @var array<string, string> Field product_struct => field override di simulasi */
+    private const PRODUCT_STRUCT_OVERRIDE_FIELDS = [
+        'rate_percent' => 'rate_percent_override',
+        'admin_angsuran_percent' => 'admin_angsuran_percent_override',
+        'tata_laksana_plus_percent' => 'tata_laksana_plus_percent_override',
+        'simpanan_pokok' => 'simpanan_pokok',
+    ];
+
     /** @var array<string, ProductStruct|null> */
     private array $structCache = [];
 
-    public function __construct(private readonly KbSimulationExcelService $simulationService) {}
+    public function __construct(
+        private readonly KbSimulationExcelService $simulationService,
+        private readonly ProductStructLogService $productStructLogService,
+    ) {}
 
     /**
      * Susun rincian asal-usul nilai simulasi (komponen, nilai, rumus).
@@ -248,6 +276,169 @@ class SimulasiDetailRumusService
         ];
 
         return $rows;
+    }
+
+    /**
+     * Susun rincian product_struct yang dipakai saat simulasi dihitung.
+     *
+     * Bila $at diisi, versi yang ditampilkan adalah versi yang berlaku pada
+     * waktu tersebut (dari log perubahan), bukan nilai product_struct terkini.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<int, array{label: string, value: string}>
+     */
+    public function buildProductStructDetail(array $data, mixed $at = null): array
+    {
+        $lookup = array_values(array_filter([
+            trim((string) ($data['bank_tujuan'] ?? '')),
+            trim((string) ($data['produk'] ?? '')),
+            trim((string) ($data['jenis_pensiun'] ?? '')),
+        ], static fn ($part) => $part !== ''));
+
+        $snapshot = null;
+        $fromLog = false;
+
+        if ($at !== null && $at !== '') {
+            $keys = $this->simulationService->productStructKeys(
+                (string) ($data['bank_tujuan'] ?? ''),
+                (string) ($data['produk'] ?? ''),
+                (string) ($data['jenis_pensiun'] ?? '')
+            );
+            $resolved = $this->productStructLogService->resolveAt($keys, $at);
+            $snapshot = $resolved['data'];
+            $fromLog = $resolved['from_log'];
+        }
+
+        if ($snapshot === null) {
+            $struct = $this->resolveStruct($data);
+            $snapshot = $struct?->getAttributes();
+        }
+
+        if ($snapshot === null) {
+            return [];
+        }
+
+        $rows = [[
+            'label' => 'Kunci simulasi',
+            'value' => $lookup !== [] ? implode(' / ', $lookup) : '-',
+        ]];
+
+        if ($at !== null && $at !== '') {
+            $parsedAt = rescue(fn () => Carbon::parse($at), null, false);
+            $rows[] = [
+                'label' => 'Waktu simulasi disimpan',
+                'value' => $parsedAt !== null ? $parsedAt->format('d-m-Y H:i') : '-',
+            ];
+            $rows[] = [
+                'label' => 'Sumber data',
+                'value' => $fromLog ? 'Log perubahan product_struct' : 'Product_struct saat ini',
+            ];
+        }
+
+        foreach ($this->productStructFieldLabels() as $field => $label) {
+            $display = $this->productStructDisplayValue($field, $snapshot[$field] ?? null, $data);
+            $rows[] = [
+                'label' => $label,
+                'value' => $display['value'].($display['deviated'] ? ' (DEVIASI)' : ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, string> */
+    private function productStructFieldLabels(): array
+    {
+        return [
+            'produk' => 'Produk',
+            'kantor_bayar' => 'Kantor Bayar',
+            'plafond_min' => 'Plafond min',
+            'plafond_max' => 'Plafond max',
+            'tenor_max' => 'Tenor max',
+            'rate_percent' => 'Rate Kredit',
+            'provisi_percent' => 'Provisi',
+            'admin_percent' => 'Administrasi',
+            'admin_angsuran_percent' => 'Admin Angsuran',
+            'dbr_percent' => 'DBR',
+            'usia_masuk_min' => 'Usia Masuk min',
+            'usia_masuk_max' => 'Usia Masuk max',
+            'usia_max' => 'Usia max',
+            'blokir_angsuran' => 'Blokir Angsuran',
+            'data_maintenance' => 'Data Maintenance',
+            'tata_laksana' => 'Tata Laksana',
+            'tata_laksana_plus_percent' => 'Tata Laksana Plus',
+            'max_ext_fee' => 'Max Ext Fee',
+            'taspen' => 'Taspen',
+            'asabri' => 'Asabri',
+            'simpanan_pokok' => 'Simpanan Pokok',
+            'sort_order' => 'Sort Order',
+        ];
+    }
+
+    /**
+     * Tentukan nilai yang ditampilkan: nilai simulasi dipakai bila ada override
+     * yang berbeda dengan nilai product_struct, lalu ditandai DEVIASI.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{value: string, deviated: bool}
+     */
+    private function productStructDisplayValue(string $field, mixed $structValue, array $data): array
+    {
+        $overrideKey = self::PRODUCT_STRUCT_OVERRIDE_FIELDS[$field] ?? null;
+        $structText = $this->formatProductStructValue($field, $structValue);
+
+        if ($overrideKey === null || ! array_key_exists($overrideKey, $data)) {
+            return ['value' => $structText, 'deviated' => false];
+        }
+
+        $override = $data[$overrideKey];
+        // Empty override tersimpan sebagai 0 pada kolom float; anggap sebagai
+        // "tidak ada override" agar tidak salah ditandai.
+        if ($override === null || $override === '' || ! is_numeric($override) || (float) $override === 0.0) {
+            return ['value' => $structText, 'deviated' => false];
+        }
+
+        if (is_numeric($structValue)) {
+            $structNormalized = $this->normalizeOverrideForComparison($field, (float) $structValue);
+            $overrideNormalized = $this->normalizeOverrideForComparison($field, (float) $override);
+
+            if (abs($structNormalized - $overrideNormalized) < 0.0000001) {
+                return ['value' => $structText, 'deviated' => false];
+            }
+        }
+
+        return [
+            'value' => $this->formatProductStructValue($field, $override),
+            'deviated' => true,
+        ];
+    }
+
+    private function normalizeOverrideForComparison(string $field, float $value): float
+    {
+        return in_array($field, self::PRODUCT_STRUCT_PERCENT_FIELDS, true)
+            ? $this->toFraction($value)
+            : $value;
+    }
+
+    private function formatProductStructValue(string $field, mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '-';
+        }
+
+        if (in_array($field, self::PRODUCT_STRUCT_CURRENCY_FIELDS, true)) {
+            return $this->rp((float) $value);
+        }
+
+        if (in_array($field, self::PRODUCT_STRUCT_PERCENT_FIELDS, true)) {
+            return $this->pct($this->toFraction((float) $value) * 100);
+        }
+
+        if (in_array($field, self::PRODUCT_STRUCT_INTEGER_FIELDS, true)) {
+            return number_format((float) $value, 0, ',', '.');
+        }
+
+        return (string) $value;
     }
 
     /**

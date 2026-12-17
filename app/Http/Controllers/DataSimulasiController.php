@@ -76,9 +76,16 @@ class DataSimulasiController extends Controller
 
         $detailRumusService = app(\App\Services\SimulasiDetailRumusService::class);
         $dataSimulasi->getCollection()->transform(function (DataSimulasi $row) use ($detailRumusService) {
+            $attributes = $row->getAttributes();
+
             if ($detailRumusService->isOutdated((array) ($row->detail_rumus ?? []))) {
-                $row->detail_rumus = $detailRumusService->build($row->getAttributes());
+                $row->detail_rumus = $detailRumusService->build($attributes);
             }
+
+            $row->product_struct_detail = $detailRumusService->buildProductStructDetail(
+                $attributes,
+                $attributes['created_at'] ?? ($attributes['tgl_permohonan'] ?? null)
+            );
 
             return $row;
         });

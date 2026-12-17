@@ -137,6 +137,7 @@
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#detailRumusModal"
                                                         data-detail-rumus="{{ json_encode($row->detail_rumus ?? [], JSON_HEX_APOS | JSON_HEX_QUOT) }}"
+                                                        data-product-struct="{{ json_encode($row->product_struct_detail ?? [], JSON_HEX_APOS | JSON_HEX_QUOT) }}"
                                                         data-detail-title="Detail Rumus Simulasi #{{ $row->id }}{{ $row->nama_debitur ? ' - ' . $row->nama_debitur : '' }}">
                                                     Detail Rumus
                                                 </button>
@@ -253,6 +254,31 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
+                    <div class="d-flex mb-2">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                id="detailProductStructToggle"
+                                aria-expanded="false"
+                                aria-controls="detailProductStructWrapper">
+                            Lihat Product Struct
+                        </button>
+                    </div>
+                    <div id="detailProductStructWrapper" class="d-none mb-3">
+                        <div class="border rounded p-2 bg-light">
+                            <div class="fw-semibold small mb-2">Product Struct yang dipakai saat simulasi</div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width: 30%;">Field</th>
+                                            <th>Nilai</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="detailProductStructBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                     <p class="text-muted small mb-2">Rincian asal-usul nilai simulasi. Nilai perhitungan mengikuti pembulatan ke rupiah penuh.</p>
                     <div class="table-responsive">
                         <table class="table table-sm table-bordered align-middle mb-0">
@@ -286,6 +312,18 @@
             }
 
             var numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+            var structToggle = document.getElementById('detailProductStructToggle');
+            var structWrapper = document.getElementById('detailProductStructWrapper');
+            var structBody = document.getElementById('detailProductStructBody');
+
+            if (structToggle && structWrapper) {
+                structToggle.addEventListener('click', function () {
+                    var willShow = structWrapper.classList.contains('d-none');
+                    structWrapper.classList.toggle('d-none', !willShow);
+                    structToggle.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+                    structToggle.textContent = willShow ? 'Sembunyikan Product Struct' : 'Lihat Product Struct';
+                });
+            }
 
             modalEl.addEventListener('show.bs.modal', function (event) {
                 var button = event.relatedTarget;
@@ -304,6 +342,44 @@
                     rows = JSON.parse(button.getAttribute('data-detail-rumus') || '[]');
                 } catch (e) {
                     rows = [];
+                }
+
+                if (structToggle && structWrapper && structBody) {
+                    var structRows = [];
+                    try {
+                        structRows = JSON.parse(button.getAttribute('data-product-struct') || '[]');
+                    } catch (e) {
+                        structRows = [];
+                    }
+
+                    structWrapper.classList.add('d-none');
+                    structToggle.setAttribute('aria-expanded', 'false');
+                    structToggle.textContent = 'Lihat Product Struct';
+                    structBody.innerHTML = '';
+
+                    if (!Array.isArray(structRows) || structRows.length === 0) {
+                        var emptyStructRow = document.createElement('tr');
+                        var emptyStructCell = document.createElement('td');
+                        emptyStructCell.colSpan = 2;
+                        emptyStructCell.className = 'text-muted';
+                        emptyStructCell.textContent = 'Product struct tidak ditemukan untuk kombinasi bank tujuan / produk / jenis pensiun pada simulasi ini.';
+                        emptyStructRow.appendChild(emptyStructCell);
+                        structBody.appendChild(emptyStructRow);
+                    } else {
+                        structRows.forEach(function (row) {
+                            var tr = document.createElement('tr');
+
+                            var labelCell = document.createElement('td');
+                            labelCell.textContent = row.label || '-';
+                            tr.appendChild(labelCell);
+
+                            var valueCell = document.createElement('td');
+                            valueCell.textContent = row.value || '-';
+                            tr.appendChild(valueCell);
+
+                            structBody.appendChild(tr);
+                        });
+                    }
                 }
 
                 var tbody = document.getElementById('detailRumusModalBody');

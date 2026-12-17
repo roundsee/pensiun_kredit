@@ -536,6 +536,14 @@ class KbSimulationExcelService
         return $this->firstProductStructForKeys($this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun));
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function productStructKeys(string $bankTujuan, string $produk, string $jenisPensiun): array
+    {
+        return $this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun);
+    }
+
     public function resolveEffectiveProduct(string $bankTujuan, string $produk): string
     {
         $bank = strtoupper(trim($bankTujuan));

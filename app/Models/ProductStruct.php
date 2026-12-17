@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ProductStructLogService;
 use Illuminate\Database\Eloquent\Model;
 
 class ProductStruct extends Model
@@ -32,4 +33,15 @@ class ProductStruct extends Model
         'simpanan_pokok',
         'sort_order',
     ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (ProductStruct $struct): void {
+            if (! $struct->isDirty()) {
+                return;
+            }
+
+            app(ProductStructLogService::class)->snapshot($struct);
+        });
+    }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ProductStruct;
+use App\Services\ProductStructLogService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -55,6 +57,13 @@ class ImportKbProductStructCommand extends Command
             }
 
             array_shift($rows); // Header row
+
+            // Simpan versi sebelum re-import karena truncate/insert memakai query builder
+            // sehingga tidak memicu event model ProductStruct.
+            $logService = app(ProductStructLogService::class);
+            foreach (ProductStruct::query()->get() as $existing) {
+                $logService->snapshot($existing);
+            }
 
             DB::table('product_struct')->truncate();
 
