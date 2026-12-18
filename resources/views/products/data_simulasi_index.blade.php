@@ -138,6 +138,7 @@
                                                         data-bs-target="#detailRumusModal"
                                                         data-detail-rumus="{{ json_encode($row->detail_rumus ?? [], JSON_HEX_APOS | JSON_HEX_QUOT) }}"
                                                         data-product-struct="{{ json_encode($row->product_struct_detail ?? [], JSON_HEX_APOS | JSON_HEX_QUOT) }}"
+                                                        data-download-url="{{ route('data_simulasi.detail_rumus.pdf', $row) }}"
                                                         data-detail-title="Detail Rumus Simulasi #{{ $row->id }}{{ $row->nama_debitur ? ' - ' . $row->nama_debitur : '' }}">
                                                     Detail Rumus
                                                 </button>
@@ -260,12 +261,12 @@
                                 id="detailProductStructToggle"
                                 aria-expanded="false"
                                 aria-controls="detailProductStructWrapper">
-                            Lihat Product Struct
+                            Lihat RAC
                         </button>
                     </div>
                     <div id="detailProductStructWrapper" class="d-none mb-3">
                         <div class="border rounded p-2 bg-light">
-                            <div class="fw-semibold small mb-2">Product Struct yang dipakai saat simulasi</div>
+                            <div class="fw-semibold small mb-2">RAC yang dipakai saat simulasi</div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered mb-0">
                                     <thead class="table-light">
@@ -298,6 +299,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <a id="detailRumusDownloadPdf" href="#" class="btn btn-outline-danger" target="_blank" rel="noopener">Download PDF</a>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
@@ -315,13 +317,14 @@
             var structToggle = document.getElementById('detailProductStructToggle');
             var structWrapper = document.getElementById('detailProductStructWrapper');
             var structBody = document.getElementById('detailProductStructBody');
+            var downloadButton = document.getElementById('detailRumusDownloadPdf');
 
             if (structToggle && structWrapper) {
                 structToggle.addEventListener('click', function () {
                     var willShow = structWrapper.classList.contains('d-none');
                     structWrapper.classList.toggle('d-none', !willShow);
                     structToggle.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-                    structToggle.textContent = willShow ? 'Sembunyikan Product Struct' : 'Lihat Product Struct';
+                    structToggle.textContent = willShow ? 'Sembunyikan RAC' : 'Lihat RAC';
                 });
             }
 
@@ -344,6 +347,10 @@
                     rows = [];
                 }
 
+                if (downloadButton) {
+                    downloadButton.href = button.getAttribute('data-download-url') || '#';
+                }
+
                 if (structToggle && structWrapper && structBody) {
                     var structRows = [];
                     try {
@@ -354,7 +361,7 @@
 
                     structWrapper.classList.add('d-none');
                     structToggle.setAttribute('aria-expanded', 'false');
-                    structToggle.textContent = 'Lihat Product Struct';
+                    structToggle.textContent = 'Lihat RAC';
                     structBody.innerHTML = '';
 
                     if (!Array.isArray(structRows) || structRows.length === 0) {
@@ -362,7 +369,7 @@
                         var emptyStructCell = document.createElement('td');
                         emptyStructCell.colSpan = 2;
                         emptyStructCell.className = 'text-muted';
-                        emptyStructCell.textContent = 'Product struct tidak ditemukan untuk kombinasi bank tujuan / produk / jenis pensiun pada simulasi ini.';
+                        emptyStructCell.textContent = 'RAC tidak ditemukan untuk kombinasi bank tujuan / produk / jenis pensiun pada simulasi ini.';
                         emptyStructRow.appendChild(emptyStructCell);
                         structBody.appendChild(emptyStructRow);
                     } else {

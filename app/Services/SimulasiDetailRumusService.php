@@ -331,7 +331,7 @@ class SimulasiDetailRumusService
             ];
             $rows[] = [
                 'label' => 'Sumber data',
-                'value' => $fromLog ? 'Log perubahan product_struct' : 'Product_struct saat ini',
+                'value' => $fromLog ? 'Log perubahan RAC' : 'RAC saat ini',
             ];
         }
 

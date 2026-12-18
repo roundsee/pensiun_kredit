@@ -6,7 +6,7 @@
 @endphp
 
 <div class="container py-4">
-    <h1 class="h3 mb-4">{{ $copied ? 'Buat Product Struct Baru dari Salinan' : 'Tambah Product Struct' }}</h1>
+    <h1 class="h3 mb-4">{{ $copied ? 'Buat RAC Baru dari Salinan' : 'Tambah RAC' }}</h1>
 
     @if($copied)
         <div class="alert alert-info mb-3">

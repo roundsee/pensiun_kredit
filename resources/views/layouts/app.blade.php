@@ -76,7 +76,7 @@
                                 <a class="nav-link" href="{{ route('accounts.index') }}">Accounts</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" href="{{ route('pam.index') }}">Product Struct</a>
+                                <a class="nav-link" href="{{ route('pam.index') }}">RAC</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link" href="{{ route('insurance_rates.index') }}">Insurance Rate</a>
@@ -112,7 +112,7 @@
                             </li>
                             @if($canAccessPam)
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('pam.index') }}">Product Struct</a>
+                                    <a class="nav-link" href="{{ route('pam.index') }}">RAC</a>
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link" href="{{ route('insurance_rates.index') }}">Insurance Rate</a>
@@ -161,7 +161,7 @@
                             </li>
                             @if($canAccessPam)
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('pam.index') }}">Product Struct</a>
+                                    <a class="nav-link" href="{{ route('pam.index') }}">RAC</a>
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link" href="{{ route('insurance_rates.index') }}">Insurance Rate</a>

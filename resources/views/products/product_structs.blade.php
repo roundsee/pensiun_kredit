@@ -57,8 +57,8 @@
 
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h3 mb-0">Product Struct</h1>
-        <a href="{{ route('pam.create') }}" class="btn btn-primary">Tambah Product Struct</a>
+        <h1 class="h3 mb-0">RAC</h1>
+        <a href="{{ route('pam.create') }}" class="btn btn-primary">Tambah RAC</a>
     </div>
 
     @if(session('success'))
@@ -121,7 +121,7 @@
                             <div class="d-flex gap-2 flex-wrap">
                                 <a href="{{ route('pam.create', ['copy' => $item->id]) }}" class="btn btn-sm btn-outline-primary">Copy</a>
                                 <a href="{{ route('pam.edit', $item) }}" class="btn btn-sm btn-warning">Edit</a>
-                                <form action="{{ route('pam.destroy', $item) }}" method="POST" onsubmit="return confirm('Yakin hapus data Product Struct ini?')">
+                                <form action="{{ route('pam.destroy', $item) }}" method="POST" onsubmit="return confirm('Yakin hapus data RAC ini?')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
@@ -131,7 +131,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="22" class="text-center">Belum ada data Product Struct.</td>
+                        <td colspan="22" class="text-center">Belum ada data RAC.</td>
                     </tr>
                 @endforelse
             </tbody>

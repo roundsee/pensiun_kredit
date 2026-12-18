@@ -63,6 +63,7 @@ Route::get('/data-simulasi/upload', function () {
 })->name('data_simulasi.index')->middleware('auth');
 Route::get('/data-simulasi', [DataSimulasiController::class, 'index'])->name('data_simulasi.list')->middleware('auth');
 Route::get('/data-simulasi/trial', [DataSimulasiController::class, 'trialIndex'])->name('data_simulasi.trial.list')->middleware('auth');
+Route::get('/data-simulasi/{dataSimulasi}/detail-rumus/pdf', [DataSimulasiController::class, 'downloadDetailRumusPdf'])->name('data_simulasi.detail_rumus.pdf')->middleware('auth');
 Route::patch('/data-simulasi/{dataSimulasi}/confirm', [DataSimulasiController::class, 'confirm'])->name('data_simulasi.confirm')->middleware('auth');
 Route::get('/data-simulasi/{dataSimulasi}/edit', [DataSimulasiController::class, 'edit'])->name('data_simulasi.edit')->middleware('auth');
 Route::put('/data-simulasi/{dataSimulasi}', [DataSimulasiController::class, 'update'])->name('data_simulasi.update')->middleware('auth');

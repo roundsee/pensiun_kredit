@@ -12,7 +12,7 @@ class TrialDetailProductStructTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_popup_detail_rumus_memiliki_tombol_product_struct(): void
+    public function test_popup_detail_rumus_memiliki_tombol_rac(): void
     {
         ProductStruct::query()->create([
             'produk' => 'KB-Platinum-Sendiri',
@@ -37,8 +37,10 @@ class TrialDetailProductStructTest extends TestCase
             ->get(route('data_simulasi.trial.list'));
 
         $response->assertOk();
-        $response->assertSee('Lihat Product Struct');
+        $response->assertSee('Lihat RAC');
         $response->assertSee('data-product-struct', false);
+        $response->assertSee('Download PDF');
+        $response->assertSee('detail-rumus/pdf');
         $response->assertSee('KB-Platinum-Sendiri');
         $response->assertSee('Plafond min');
     }

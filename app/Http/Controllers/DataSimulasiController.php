@@ -7,6 +7,7 @@ use App\Models\DataSimulasiPelengkap;
 use App\Models\Debitur;
 use App\Models\MailMergeTemplate;
 use App\Services\PdfTextExtractionService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -159,6 +160,33 @@ class DataSimulasiController extends Controller
         return redirect()
             ->route('data_simulasi.list')
             ->with('success', 'Data simulasi berhasil diupdate.');
+    }
+
+    public function downloadDetailRumusPdf(DataSimulasi $dataSimulasi)
+    {
+        $detailRumusService = app(\App\Services\SimulasiDetailRumusService::class);
+        $attributes = $dataSimulasi->getAttributes();
+        $detailRumus = (array) ($attributes['detail_rumus'] ?? []);
+
+        if ($detailRumusService->isOutdated($detailRumus)) {
+            $detailRumus = $detailRumusService->build($attributes);
+        }
+
+        $productStructDetail = $detailRumusService->buildProductStructDetail(
+            $attributes,
+            $attributes['created_at'] ?? ($attributes['tgl_permohonan'] ?? null)
+        );
+
+        $pdf = Pdf::loadView('products.detail_rumus_pdf', [
+            'sim' => $dataSimulasi,
+            'detailRumus' => $detailRumus,
+            'productStructDetail' => $productStructDetail,
+            'generatedAt' => now(),
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'detail-rumus-simulasi-' . $dataSimulasi->id . '-' . now()->format('Ymd-His') . '.pdf';
+
+        return $pdf->download($filename);
     }
 
     public function destroy(DataSimulasi $dataSimulasi)

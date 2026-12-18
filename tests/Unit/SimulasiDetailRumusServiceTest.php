@@ -134,8 +134,8 @@ class SimulasiDetailRumusServiceTest extends TestCase
             ->mapWithKeys(fn (array $row) => [$row['label'] => $row['value']])->all();
 
         $this->assertSame('18%', $historis['Rate Kredit']);
-        $this->assertSame('Log perubahan product_struct', $historis['Sumber data']);
+        $this->assertSame('Log perubahan RAC', $historis['Sumber data']);
         $this->assertSame('20%', $terkini['Rate Kredit']);
-        $this->assertSame('Product_struct saat ini', $terkini['Sumber data']);
+        $this->assertSame('RAC saat ini', $terkini['Sumber data']);
     }
 }
