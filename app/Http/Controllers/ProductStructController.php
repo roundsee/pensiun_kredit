@@ -57,6 +57,8 @@ class ProductStructController extends Controller
             'sort_order' => ['nullable', 'integer'],
         ]);
 
+        $validated = $this->normalizePercentFields($validated);
+
         ProductStruct::create($validated);
 
         return redirect()->route('pam.index')->with('success', 'Data PAM berhasil ditambahkan.');
@@ -94,6 +96,8 @@ class ProductStructController extends Controller
             'sort_order' => ['nullable', 'integer'],
         ]);
 
+        $validated = $this->normalizePercentFields($validated);
+
         $productStruct->update($validated);
 
         return redirect()->route('pam.index')->with('success', 'Data PAM berhasil diperbarui.');
@@ -104,5 +108,34 @@ class ProductStructController extends Controller
         $productStruct->delete();
 
         return redirect()->route('pam.index')->with('success', 'Data PAM berhasil dihapus.');
+    }
+
+    /**
+     * UI RAC menerima persen dalam satuan persen (contoh: 14.25 = 14.25%),
+     * sedangkan DB menyimpan fraksi (0.1425).
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function normalizePercentFields(array $validated): array
+    {
+        foreach ([
+            'rate_percent',
+            'provisi_percent',
+            'admin_percent',
+            'admin_angsuran_percent',
+            'dbr_percent',
+            'tata_laksana',
+            'tata_laksana_plus_percent',
+            'max_ext_fee',
+        ] as $field) {
+            if (! array_key_exists($field, $validated) || $validated[$field] === null || $validated[$field] === '') {
+                continue;
+            }
+
+            $validated[$field] = ((float) $validated[$field]) / 100;
+        }
+
+        return $validated;
     }
 }

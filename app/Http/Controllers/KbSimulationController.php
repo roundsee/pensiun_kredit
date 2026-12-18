@@ -1128,9 +1128,10 @@ public function store(Request $request): JsonResponse
         'sim' => $sim,
         'logo' => $logo,
         'generatedAt' => now(),
+        'simulationId' => $sim->id ?? null,
     ])->setPaper('a4', 'portrait');
 
-    $filename = 'simulasi-kb-' . now()->format('Ymd-His') . '.pdf';
+    $filename = 'simulasi-kb-' . ($sim->id ? $sim->id . '-' : '') . now()->format('Ymd-His') . '.pdf';
 
     $binary = $pdf->output();
     return response($binary, 200)
@@ -1211,9 +1212,10 @@ public function downloadPdfSImulasi(Request $request)
         'sim' => $sim,
         'logo' => $logo,
         'generatedAt' => now(),
+        'simulationId' => $sim->id ?? null,
     ])->setPaper('a4', 'portrait');
 
-    $filename = 'simulasi-kb-' . now()->format('Ymd-His') . '.pdf';
+    $filename = 'simulasi-kb-' . ($sim->id ? $sim->id . '-' : '') . now()->format('Ymd-His') . '.pdf';
 
     $binary = $pdf->output();
     return response($binary, 200)

@@ -94,6 +94,16 @@
                 </tr>
             </thead>
             <tbody>
+                @php
+                    $formatPercent = function ($value) {
+                        if ($value === null || $value === '') {
+                            return '-';
+                        }
+                        $pct = ((float) $value >= 1.0) ? (float) $value : ((float) $value * 100);
+                        $formatted = rtrim(rtrim(number_format($pct, 4, '.', ''), '0'), '.');
+                        return $formatted . '%';
+                    };
+                @endphp
                 @forelse($items as $item)
                     <tr>
                         <td>{{ $item->produk }}</td>
@@ -101,18 +111,18 @@
                         <td>{{ $item->plafond_min }}</td>
                         <td>{{ $item->plafond_max }}</td>
                         <td>{{ $item->tenor_max }}</td>
-                        <td>{{ $item->rate_percent }}</td>
-                        <td>{{ $item->provisi_percent }}</td>
+                        <td>{{ $formatPercent($item->rate_percent) }}</td>
+                        <td>{{ $formatPercent($item->provisi_percent) }}</td>
                         <td>{{ $item->usia_masuk_min }}</td>
                         <td>{{ $item->usia_max }}</td>
-                        <td>{{ $item->admin_percent }}</td>
+                        <td>{{ $formatPercent($item->admin_percent) }}</td>
                         <td>{{ $item->blokir_angsuran }}</td>
                         <td>{{ $item->simpanan_pokok }}</td>
                         <td>{{ $item->taspen }}</td>
-                        <td>{{ $item->tata_laksana }}</td>
-                        <td>{{ $item->max_ext_fee }}</td>
-                        <td>{{ $item->admin_angsuran_percent }}</td>
-                        <td>{{ $item->dbr_percent }}</td>
+                        <td>{{ $formatPercent($item->tata_laksana) }}</td>
+                        <td>{{ $formatPercent($item->max_ext_fee) }}</td>
+                        <td>{{ $formatPercent($item->admin_angsuran_percent) }}</td>
+                        <td>{{ $formatPercent($item->dbr_percent) }}</td>
                         <td>{{ $item->asabri }}</td>
                         <td>{{ $item->data_maintenance }}</td>
                         <td>{{ $item->usia_masuk_max }}</td>

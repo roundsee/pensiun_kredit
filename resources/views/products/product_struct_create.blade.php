@@ -1,8 +1,15 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('content')
 @php
     $copied = $copiedProductStruct ?? null;
+    $pct = function ($value) {
+        if ($value === null || $value === '') return '';
+        $n = (float) $value;
+        $p = ($n >= 1.0) ? $n : ($n * 100);
+        $s = rtrim(rtrim(number_format($p, 6, '.', ''), '0'), '.');
+        return $s === '' ? '0' : $s;
+    };
 @endphp
 
 <div class="container py-4">
@@ -40,11 +47,17 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Rate %</label>
-                <input type="number" step="0.000001" name="rate_percent" class="form-control" value="{{ old('rate_percent', $copied?->rate_percent ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="rate_percent" class="form-control" value="{{ old('rate_percent', $pct($copied?->rate_percent ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Provisi %</label>
-                <input type="number" step="0.000001" name="provisi_percent" class="form-control" value="{{ old('provisi_percent', $copied?->provisi_percent ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="provisi_percent" class="form-control" value="{{ old('provisi_percent', $pct($copied?->provisi_percent ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Usia Masuk Min</label>
@@ -56,7 +69,10 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Admin %</label>
-                <input type="number" step="0.000001" name="admin_percent" class="form-control" value="{{ old('admin_percent', $copied?->admin_percent ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="admin_percent" class="form-control" value="{{ old('admin_percent', $pct($copied?->admin_percent ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Blokir Angsuran</label>
@@ -72,23 +88,38 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Tata Laksana</label>
-                <input type="number" step="any" name="tata_laksana" class="form-control" value="{{ old('tata_laksana', $copied?->tata_laksana ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="any" name="tata_laksana" class="form-control" value="{{ old('tata_laksana', $pct($copied?->tata_laksana ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3 d-none">
                 <label class="form-label">Tata Laksana + %</label>
-                <input type="number" step="0.000001" name="tata_laksana_plus_percent" class="form-control" value="{{ old('tata_laksana_plus_percent', $copied?->tata_laksana_plus_percent ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="tata_laksana_plus_percent" class="form-control" value="{{ old('tata_laksana_plus_percent', $pct($copied?->tata_laksana_plus_percent ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Max Ext Fee (%)</label>
-                <input type="number" step="0.000001" name="max_ext_fee" class="form-control" value="{{ old('max_ext_fee', $copied?->max_ext_fee ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="max_ext_fee" class="form-control" value="{{ old('max_ext_fee', $pct($copied?->max_ext_fee ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Admin Angsuran %</label>
-                <input type="number" step="0.000001" name="admin_angsuran_percent" class="form-control" value="{{ old('admin_angsuran_percent', $copied?->admin_angsuran_percent ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="admin_angsuran_percent" class="form-control" value="{{ old('admin_angsuran_percent', $pct($copied?->admin_angsuran_percent ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">DBR %</label>
-                <input type="number" step="0.000001" name="dbr_percent" class="form-control" value="{{ old('dbr_percent', $copied?->dbr_percent ?? '') }}">
+                <div class="input-group">
+                    <input type="number" step="0.000001" name="dbr_percent" class="form-control" value="{{ old('dbr_percent', $pct($copied?->dbr_percent ?? '')) }}">
+                    <span class="input-group-text">%</span>
+                </div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Asabri</label>

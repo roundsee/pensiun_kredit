@@ -88,16 +88,17 @@
     </td>
 
     <td style="text-align:center; padding:8px;">
+      @php $simIdLabel = $simulationId ?? ($sim->id ?? null); @endphp
       <div style="font-size:18px; font-weight:bold;">SIMULASI</div>
       <div style="font-size:18px; font-weight:bold;">NATA BUANA PASUNDAN</div>
-      @if($sim->produk <> "Platinum")
-      <div style="font-size:14px;">PENGAJUAN SISA GAJI</div>
+      @if($sim->produk <> "Platinum" && $sim->produk <> "Regular")
+      <div style="font-size:14px;">PENGAJUAN SISA GAJI{{ $simIdLabel ? ' #'.$simIdLabel : '' }}</div>
       @endif
       @if($sim->produk == "Platinum")
-      <div style="font-size:14px;">PENGAJUAN PLATINUM</div>
+      <div style="font-size:14px;">PENGAJUAN PLATINUM{{ $simIdLabel ? ' #'.$simIdLabel : '' }}</div>
       @endif
       @if($sim->produk == "Regular")
-      <div style="font-size:14px;">PENGAJUAN Regular</div>
+      <div style="font-size:14px;">PENGAJUAN REGULAR{{ $simIdLabel ? ' #'.$simIdLabel : '' }}</div>
       @endif
     </td>
   </tr>
