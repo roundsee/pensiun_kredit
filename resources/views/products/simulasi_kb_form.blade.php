@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('content')
 <style>
@@ -200,7 +200,7 @@ function kbSimulasiForm() {
         permissions,
         editDataSimulasiId: initialData && initialData.id ? Number(initialData.id) : null,
         form: {
-            pendana: '-',
+            pendana: '',
             produk: '',
             jenis_pensiun: 'Sendiri',
             mutasi: 'Non Mutasi',
@@ -231,16 +231,16 @@ function kbSimulasiForm() {
         mutasiOptions: ['Mutasi', 'Non Mutasi'],
         blokirOptions: ['1', '2', '3', '4', '5'],
         instansiOptions: ['TASPEN', 'ASABRI'],
-        pendanaOptions: ['-', 'BPRKS'],
-        appliedPendana: '-',
+        pendanaOptions: Array.isArray(options.pendana) ? options.pendana : [],
+        appliedPendana: '',
         excelRows: [
             { cell: 'E10', label: 'Produk', type: 'select', key: 'produk', optionsKey: 'produk', allowEmpty: true },
             { cell: 'E11', label: 'Jenis Pensiun', type: 'select', key: 'jenis_pensiun', optionsKey: 'jenis_pensiun' },
-            { cell: 'E11A', label: 'Pendana', type: 'select', key: 'pendana', optionsKey: 'pendana' },
             { cell: 'E12', label: 'Mutasi', type: 'select', key: 'mutasi', optionsKey: 'mutasi' },
             //{ cell: 'E13', label: 'Bank Asal', type: 'output', key: 'bank_asal', format: 'text', staticValue: 'BANK BUKOPIN' },
             { cell: 'E13', label: 'Bank Asal', type: 'select', key: 'bank_asal', optionsKey: 'bank_asal', allowEmpty: true },
             { cell: 'E14', label: 'Bank Tujuan', type: 'select', key: 'bank_tujuan', optionsKey: 'bank_tujuan', allowEmpty: true },
+            { cell: 'E14A', label: 'Pendana', type: 'select', key: 'pendana', optionsKey: 'pendana', allowEmpty: true },
             { cell: 'E15', label: '', type: 'blank' },
             { cell: 'E16', label: 'INPUT DATA', type: 'section' },
             { cell: 'E17', label: 'Tanggal Simulasi', type: 'date', key: 'tanggal_simulasi' },
@@ -416,33 +416,14 @@ function kbSimulasiForm() {
                 this.form.blokir_angsuran = String(initialData.blokir_angsuran);
             }
 
-            if (this.isBprksProduk(this.form.produk)) {
-                this.form.produk = 'Platinum';
-                this.form.pendana = 'BPRKS';
-            } else {
-                this.form.pendana = '-';
-            }
-        },
-
-        isBprks() {
-            return String(this.form.pendana || '').trim().toUpperCase() === 'BPRKS';
-        },
-
-        isBprksProduk(value) {
-            return String(value || '').trim().toUpperCase().startsWith('BPRKS-');
+            // Pendana berasal dari master tabel pendana (alias). Tidak ada mode khusus BPRKS.
         },
 
         getSubmitProduk() {
-            if (!this.isBprks()) {
-                return this.form.produk;
-            }
-            return `BPRKS-${String(this.form.bank_tujuan || '').trim()}-${String(this.form.produk || '').trim().toUpperCase()}-${String(this.form.jenis_pensiun || '').trim().toUpperCase()}`;
+            return this.form.produk;
         },
 
         getProductKey() {
-            if (this.isBprks()) {
-                return this.getSubmitProduk();
-            }
             return `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
         },
 
@@ -457,39 +438,41 @@ function kbSimulasiForm() {
         },
 
         applyPendanaRules() {
-            const switched = this.form.pendana !== this.appliedPendana;
-            if (switched) {
-                this.appliedPendana = this.form.pendana;
-                this.form.rate_percent_override = '';
-                this.form.admin_angsuran_percent_override = '';
-                this.form.simpanan_pokok = '';
+            const bankTujuan = String(this.form.bank_tujuan || '').trim().toUpperCase();
+            const allowed = this.getPendanaOptionsForBank(bankTujuan);
+            const current = String(this.form.pendana || '').trim().toUpperCase();
 
-                const tenorValue = Number(this.form.tenor);
-                if (this.isBprks() && this.form.tenor !== '' && (!Number.isFinite(tenorValue) || tenorValue % 12 !== 0)) {
-                    this.form.tenor = '';
+            if (bankTujuan === 'KB') {
+                if (current !== 'CKB') {
+                    this.form.pendana = allowed.includes('CKB') ? 'CKB' : '';
                 }
+                return;
             }
 
-            if (this.isBprks()) {
-                this.form.produk = 'Platinum';
+            if (current && !allowed.includes(current)) {
+                this.form.pendana = '';
             }
+        },
+
+        getPendanaOptionsForBank(bankTujuan) {
+            const all = Array.isArray(this.pendanaOptions) ? this.pendanaOptions : [];
+            const bank = String(bankTujuan || '').trim().toUpperCase();
+
+            if (bank === 'KB') {
+                return all.filter((item) => String(item).trim().toUpperCase() === 'CKB');
+            }
+            if (bank === 'BRI' || bank === 'MANTAP') {
+                return all.filter((item) => String(item).trim().toUpperCase() !== 'CKB');
+            }
+            return all;
         },
 
         isTenorSelectRow(row) {
-            return Boolean(row && row.key === 'tenor' && this.isBprks());
+            return false;
         },
 
         getBprksTenorOptions() {
-            const struct = this.getStruct();
-            const max = Number(this.realtimeTenorMaxValue) > 0
-                ? Number(this.realtimeTenorMaxValue)
-                : Number(struct?.tenor_max || 0);
-
-            const options = [];
-            for (let tenor = 12; tenor <= max; tenor += 12) {
-                options.push(tenor);
-            }
-            return options;
+            return [];
         },
 
         applyGoalSeekerTransferData() {
@@ -1409,7 +1392,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
             if (!row) return [];
             if (row.key === 'tenor') return this.getBprksTenorOptions();
             if (!row.optionsKey) return [];
-            if (row.optionsKey === 'pendana') return this.pendanaOptions;
+            if (row.optionsKey === 'pendana') return this.getPendanaOptionsForBank(this.form.bank_tujuan);
             if (row.optionsKey === 'mutasi') return this.mutasiOptions;
             if (row.optionsKey === 'blokir') return this.blokirOptions;
             if (row.optionsKey === 'instansi') return this.instansiOptions;
@@ -1496,3 +1479,6 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
 }
 </script>
 @endsection
+
+
+

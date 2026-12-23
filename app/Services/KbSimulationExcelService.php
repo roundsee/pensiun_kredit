@@ -49,11 +49,24 @@ class KbSimulationExcelService
             ->pluck('value')
             ->all();
 
+        $pendana = \App\Models\Pendana::query()
+            ->orderBy('id')
+            ->pluck('alias_pendana')
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->values()
+            ->all();
+
+        if ($pendana === []) {
+            $pendana = ['AT', 'KS', 'FB', 'CKB', 'CMT'];
+        }
+
         return [
             'produk' => ['Platinum', 'Regular'],
             'jenis_pensiun' => ['Sendiri', 'Janda', 'Duda'],
             'bank_asal' => $bankAsal,
             'bank_tujuan' => $bankTujuan,
+            'pendana' => $pendana,
             'area' => $area,
         ];
     }
