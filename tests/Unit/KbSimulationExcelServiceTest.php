@@ -537,6 +537,49 @@ class KbSimulationExcelServiceTest extends TestCase
         $this->assertSame(2000000.0, (float) $asabriResult['tata_laksana_plus']);
     }
 
+    public function test_it_uses_product_struct_materai_in_tata_laksana(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'plafond_min' => 1000000,
+            'plafond_max' => 500000000,
+            'tenor_max' => 120,
+            'rate_percent' => 0.14,
+            'provisi_percent' => 0.01,
+            'usia_masuk_min' => 55,
+            'usia_max' => 80,
+            'admin_percent' => 0.05,
+            'blokir_angsuran' => 2,
+            'taspen' => 850000,
+            'tata_laksana' => 0,
+            'tata_laksana_plus_percent' => 0.01,
+            'admin_angsuran_percent' => 0.10,
+            'dbr_percent' => 0.90,
+            'asabri' => 350000,
+            'materai' => 100000,
+            'usia_masuk_max' => 80,
+            'sort_order' => 1,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $result = $service->calculate([
+            'produk' => 'Platinum',
+            'jenis_pensiun' => 'Sendiri',
+            'bank_tujuan' => 'KB',
+            'instansi' => 'TASPEN',
+            'tanggal_simulasi' => '2026-08-27',
+            'tanggal_lahir' => '1956-06-02',
+            'gaji_pensiun' => 5000000,
+            'angsuran_lainnya' => 1500000,
+            'tenor' => 60,
+            'plafond' => 200000000,
+        ]);
+
+        // Tata laksana = 0 (persen) + flagging TASPEN 850.000 + materai struct 100.000 + ext 0.
+        $this->assertSame(950000.0, (float) $result['tata_laksana']);
+    }
+
     public function test_tata_laksana_plus_percent_is_folded_into_tata_laksana(): void
     {
         ProductStruct::query()->create([

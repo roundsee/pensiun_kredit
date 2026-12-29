@@ -29,6 +29,7 @@ class ProductStruct extends Model
         'admin_angsuran_percent',
         'dbr_percent',
         'asabri',
+        'materai',
         'data_maintenance',
         'usia_masuk_max',
         'simpanan_pokok',

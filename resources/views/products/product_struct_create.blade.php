@@ -135,6 +135,10 @@
                 <input type="number" step="0.01" name="asabri" class="form-control" value="{{ old('asabri', $copied?->asabri ?? '') }}">
             </div>
             <div class="col-md-3">
+                <label class="form-label">Materai</label>
+                <input type="number" step="0.01" name="materai" class="form-control" value="{{ old('materai', $copied?->materai ?? '') }}">
+            </div>
+            <div class="col-md-3">
                 <label class="form-label">Data Maintenance</label>
                 <input type="number" step="0.01" name="data_maintenance" class="form-control" value="{{ old('data_maintenance', $copied?->data_maintenance ?? '') }}">
             </div>

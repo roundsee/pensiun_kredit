@@ -397,7 +397,10 @@ class KbSimulationExcelService
         }
 
         $tataLaksanaPlus = $plafond * $tataLaksanaPlusPercent;
-        $materai = 80000.0;
+        // Materai dari product_struct; row lama (null/kosong) tetap 80000.
+        $materai = ($struct?->materai !== null && $struct?->materai !== '')
+            ? (float) $struct->materai
+            : 80000.0;
         $tataLaksana = $tataLaksanaBase + $flagging + $materai + $tataLaksanaPlus;
 
         $totalBiaya = $provisi + $administrasi + $asuransi + $extraPremi + $amountBlokirAngsuran + $tataLaksana + $pelunasan + $simpananPokok;

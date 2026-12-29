@@ -95,6 +95,7 @@ class ImportKbProductStructCommand extends Command
                     'admin_angsuran_percent' => $this->toNumber($row[13] ?? null),
                     'dbr_percent' => $this->toNumber($row[14] ?? null),
                     'asabri' => $this->toNumber($row[15] ?? null),
+                    'materai' => 80000,
                     'usia_masuk_max' => $this->toInt($row[16] ?? null),
                     'sort_order' => $index + 1,
                     'created_at' => now(),

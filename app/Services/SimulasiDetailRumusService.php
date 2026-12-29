@@ -15,7 +15,7 @@ class SimulasiDetailRumusService
 
     /** @var array<int, string> */
     private const PRODUCT_STRUCT_CURRENCY_FIELDS = [
-        'plafond_min', 'plafond_max', 'taspen', 'asabri', 'data_maintenance', 'simpanan_pokok',
+        'plafond_min', 'plafond_max', 'taspen', 'asabri', 'materai', 'data_maintenance', 'simpanan_pokok',
     ];
 
     /** @var array<int, string> */
@@ -82,6 +82,10 @@ class SimulasiDetailRumusService
         $tataLaksanaPercent = $this->toFraction((float) ($struct?->tata_laksana ?? 0.0)) * 100;
         $tataLaksanaPlusPercent = $this->toFraction((float) ($this->num($data, 'tata_laksana_plus_percent_override'))) * 100;
         $flagging = $this->resolveFlagging($struct, $instansi);
+        // Materai dari product_struct; row lama (null/kosong) tetap 80000.
+        $materai = ($struct?->materai !== null && $struct?->materai !== '')
+            ? (float) $struct->materai
+            : self::MATERAI;
 
         // Rate kredit dipakai sebagai bunga anuitas (PMT) untuk menghitung angsuran
         // dan sebagai discount rate (PV) saat menghitung Plafond Max.
@@ -188,7 +192,7 @@ class SimulasiDetailRumusService
                 $this->pct($tataLaksanaPercent),
                 $instansi !== '' ? ucfirst(strtolower($instansi)) : '-',
                 $this->rp($flagging),
-                $this->rp(self::MATERAI),
+                $this->rp($materai),
                 $this->rp($plafond),
                 $this->pct($tataLaksanaPlusPercent)
             ),
@@ -372,6 +376,7 @@ class SimulasiDetailRumusService
             'max_ext_fee' => 'Max Ext Fee',
             'taspen' => 'Taspen',
             'asabri' => 'Asabri',
+            'materai' => 'Materai',
             'simpanan_pokok' => 'Simpanan Pokok',
             'sort_order' => 'Sort Order',
         ];

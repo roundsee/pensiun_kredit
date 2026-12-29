@@ -338,4 +338,41 @@ class ProductStructPendanaFieldTest extends TestCase
             ->assertSeeInOrder(['BPRKS-KB-Platinum-Sendiri', 'KS-MANTAP-Platinum-Sendiri'])
             ->assertDontSee('AT-BRI-Platinum-Sendiri');
     }
+
+    public function test_materai_is_saved_from_rac_create_and_edit_forms(): void
+    {
+        $admin = $this->makeAdminUser();
+
+        $this->actingAs($admin)
+            ->post(route('pam.store'), [
+                'produk' => 'AT-MANTAP-Platinum-Sendiri',
+                'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
+                'materai' => 120000,
+            ])
+            ->assertRedirect(route('pam.index'));
+
+        $this->assertDatabaseHas('product_struct', [
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'materai' => 120000,
+        ]);
+
+        $struct = ProductStruct::query()->where('produk', 'AT-MANTAP-Platinum-Sendiri')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('pam.edit', $struct))
+            ->assertOk()
+            ->assertSee('name="materai"', false);
+
+        $this->actingAs($admin)
+            ->put(route('pam.update', $struct), [
+                'produk' => 'AT-MANTAP-Platinum-Sendiri',
+                'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
+                'materai' => 90000,
+            ])
+            ->assertRedirect(route('pam.index'));
+
+        $this->assertEqualsWithDelta(90000.0, (float) $struct->fresh()->materai, 0.01);
+    }
 }

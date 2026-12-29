@@ -34,6 +34,7 @@ class ProductStructController extends Controller
             'admin_angsuran_percent',
             'dbr_percent',
             'asabri',
+            'materai',
             'data_maintenance',
             'usia_masuk_max',
             'sort_order',
@@ -181,6 +182,7 @@ class ProductStructController extends Controller
             'dbr_percent' => ['nullable', 'numeric'],
             'asabri' => ['nullable', 'numeric'],
             'data_maintenance' => ['nullable', 'numeric'],
+            'materai' => ['nullable', 'numeric'],
             'usia_masuk_max' => ['nullable', 'integer'],
             'sort_order' => ['nullable', 'integer'],
         ]);
@@ -226,6 +228,7 @@ class ProductStructController extends Controller
             'dbr_percent' => ['nullable', 'numeric'],
             'asabri' => ['nullable', 'numeric'],
             'data_maintenance' => ['nullable', 'numeric'],
+            'materai' => ['nullable', 'numeric'],
             'usia_masuk_max' => ['nullable', 'integer'],
             'sort_order' => ['nullable', 'integer'],
         ]);

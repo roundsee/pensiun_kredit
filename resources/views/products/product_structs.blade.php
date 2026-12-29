@@ -157,6 +157,7 @@
                     <th><a href="{{ $sortUrl('admin_angsuran_percent') }}" class="text-decoration-none text-dark">Admin Angsuran %{{ $sortArrow('admin_angsuran_percent') }}</a></th>
                     <th><a href="{{ $sortUrl('dbr_percent') }}" class="text-decoration-none text-dark">DBR %{{ $sortArrow('dbr_percent') }}</a></th>
                     <th><a href="{{ $sortUrl('asabri') }}" class="text-decoration-none text-dark">Asabri{{ $sortArrow('asabri') }}</a></th>
+                    <th><a href="{{ $sortUrl('materai') }}" class="text-decoration-none text-dark">Materai{{ $sortArrow('materai') }}</a></th>
                     <th><a href="{{ $sortUrl('data_maintenance') }}" class="text-decoration-none text-dark">Data Maintenance{{ $sortArrow('data_maintenance') }}</a></th>
                     <th><a href="{{ $sortUrl('usia_masuk_max') }}" class="text-decoration-none text-dark">Usia Masuk Max{{ $sortArrow('usia_masuk_max') }}</a></th>
                     <th><a href="{{ $sortUrl('sort_order') }}" class="text-decoration-none text-dark">Sort{{ $sortArrow('sort_order') }}</a></th>
@@ -205,13 +206,14 @@
                         <td>{{ $formatPercent($item->admin_angsuran_percent) }}</td>
                         <td>{{ $formatPercent($item->dbr_percent) }}</td>
                         <td>{{ $item->asabri }}</td>
+                        <td>{{ $item->materai }}</td>
                         <td>{{ $item->data_maintenance }}</td>
                         <td>{{ $item->usia_masuk_max }}</td>
                         <td>{{ $item->sort_order }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="23" class="text-center">Belum ada data RAC.</td>
+                        <td colspan="24" class="text-center">Belum ada data RAC.</td>
                     </tr>
                 @endforelse
             </tbody>
