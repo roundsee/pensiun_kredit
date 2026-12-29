@@ -35,6 +35,22 @@ class ProductStruct extends Model
         'sort_order',
     ];
 
+    /**
+     * BPRKS adalah nama lama pendana yang kini memakai alias KS
+     * (konsisten dengan alias lain seperti AT/CKB). Nilai lama di DB
+     * tetap terbaca sebagai KS; migrasi membersihkan data tersimpan.
+     */
+    public function getPendanaAttribute($value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $pendana = trim((string) $value);
+
+        return strtoupper($pendana) === 'BPRKS' ? 'KS' : $pendana;
+    }
+
     protected static function booted(): void
     {
         static::updating(function (ProductStruct $struct): void {

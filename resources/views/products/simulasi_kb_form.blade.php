@@ -527,6 +527,20 @@ function kbSimulasiForm() {
                 && allowed.includes('AT')) {
                 this.form.pendana = 'AT';
             }
+
+            // BPRKS (alias KS): tenor hanya boleh kelipatan 12 (12, 24, 36, ... dst).
+            if (this.isBprksPendana()
+                && this.form.tenor !== ''
+                && this.form.tenor !== null
+                && this.form.tenor !== undefined) {
+                const tenorValue = Number(this.form.tenor);
+                const tenorOptions = this.getBprksTenorOptions();
+                if (!Number.isFinite(tenorValue)
+                    || tenorValue % 12 !== 0
+                    || (tenorOptions.length > 0 && !tenorOptions.includes(tenorValue))) {
+                    this.form.tenor = '';
+                }
+            }
         },
 
         getPendanaOptionsForBank(bankTujuan) {
@@ -542,12 +556,27 @@ function kbSimulasiForm() {
             return all;
         },
 
+        // BPRKS kini diwakili alias KS pada dropdown pendana (master tabel pendana).
+        isBprksPendana() {
+            const pendana = String(this.form.pendana || '').trim().toUpperCase();
+            return pendana === 'KS' || pendana === 'BPRKS';
+        },
+
         isTenorSelectRow(row) {
-            return false;
+            return Boolean(row && row.key === 'tenor' && this.isBprksPendana());
         },
 
         getBprksTenorOptions() {
-            return [];
+            const struct = this.getStruct();
+            const max = Number(this.realtimeTenorMaxValue) > 0
+                ? Number(this.realtimeTenorMaxValue)
+                : Number(struct?.tenor_max || 0);
+
+            const options = [];
+            for (let tenor = 12; tenor <= max; tenor += 12) {
+                options.push(tenor);
+            }
+            return options;
         },
 
         applyGoalSeekerTransferData() {
@@ -926,12 +955,12 @@ function kbSimulasiForm() {
         },
 
         isOptionSelected(row, item) {
-            if (!row || row.type !== 'select' || !row.key) return false;
+            if (!row || (row.type !== 'select' && !this.isTenorSelectRow(row)) || !row.key) return false;
             return this.normalizeOptionValue(this.form[row.key]) === this.normalizeOptionValue(item);
         },
 
         isEmptyOptionSelected(row) {
-            if (!row || row.type !== 'select' || !row.allowEmpty || !row.key) return false;
+            if (!row || (row.type !== 'select' && !this.isTenorSelectRow(row)) || !row.allowEmpty || !row.key) return false;
             const current = this.form[row.key];
             return current === null || current === undefined || String(current).trim() === '';
         },

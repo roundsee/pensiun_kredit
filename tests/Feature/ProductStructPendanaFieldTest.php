@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\SimulasiDetailRumusService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ProductStructPendanaFieldTest extends TestCase
@@ -297,5 +298,44 @@ class ProductStructPendanaFieldTest extends TestCase
             ]))
             ->assertOk()
             ->assertSeeInOrder(['AT-BRI-Platinum-Sendiri', 'CKB-KB-Platinum-Sendiri']);
+    }
+
+    public function test_rac_pendana_filter_uses_ks_alias_for_legacy_bprks_rows(): void
+    {
+        $legacy = ProductStruct::query()->create([
+            'produk' => 'BPRKS-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'BPRKS',
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'KS-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'KS',
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-BRI-Platinum-Sendiri',
+            'kantor_bayar' => 'BRI',
+            'pendana' => 'AT',
+        ]);
+
+        // Akses model menormalisasi alias lama BPRKS -> KS (DB masih BPRKS).
+        $this->assertSame('KS', $legacy->fresh()->pendana);
+        $this->assertSame('BPRKS', DB::table('product_struct')->where('id', $legacy->id)->value('pendana'));
+
+        $admin = $this->makeAdminUser();
+
+        $this->actingAs($admin)
+            ->get(route('pam.index'))
+            ->assertOk()
+            ->assertSee('<option value="KS"', false)
+            ->assertDontSee('<option value="BPRKS"', false)
+            ->assertDontSee('<td>BPRKS</td>', false);
+
+        // Filter KS menemukan row lama BPRKS sekaligus row KS.
+        $this->actingAs($admin)
+            ->get(route('pam.index', ['pendana' => 'KS']))
+            ->assertOk()
+            ->assertSeeInOrder(['BPRKS-KB-Platinum-Sendiri', 'KS-MANTAP-Platinum-Sendiri'])
+            ->assertDontSee('AT-BRI-Platinum-Sendiri');
     }
 }

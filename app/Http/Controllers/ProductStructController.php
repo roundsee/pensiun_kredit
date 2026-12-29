@@ -74,6 +74,13 @@ class ProductStructController extends Controller
             ->values()
             ->all();
 
+        // BPRKS adalah nama lama pendana KS: tampilkan aliasnya saja,
+        // seperti pendana lain (AT, CKB, ...), dan gabungkan bila keduanya ada.
+        $pendanaFilterOptions = array_values(array_unique(array_map(
+            fn ($value) => strtoupper($value) === 'BPRKS' ? 'KS' : $value,
+            $pendanaFilterOptions
+        )));
+
         $jenisPensiunOptions = $this->racJenisPensiunOptions();
 
         $selectedBankTujuan = trim((string) $request->query('bank_tujuan', ''));
@@ -97,7 +104,12 @@ class ProductStructController extends Controller
             $query->where('kantor_bayar', $selectedBankTujuan);
         }
         if ($selectedPendana !== '') {
-            $query->where('pendana', $selectedPendana);
+            if (strtoupper($selectedPendana) === 'KS') {
+                // Row lama bisa masih menyimpan pendana BPRKS.
+                $query->whereIn('pendana', [$selectedPendana, 'BPRKS']);
+            } else {
+                $query->where('pendana', $selectedPendana);
+            }
         }
         if ($selectedJenisPensiun !== '') {
             // Jenis pensiun adalah segmen terakhir kode produk (mis. ...-Sendiri).
