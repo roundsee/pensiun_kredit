@@ -999,7 +999,7 @@ class KbSimulationExcelService
         }
 
         $tenorRows = $rows->filter(function (InsuranceRate $row) {
-            return $row->tenor !== null;
+            return $row->tenor !== null && (int) $row->tenor > 0;
         });
 
         if ($targetTenor !== null && $tenorRows->isNotEmpty()) {
@@ -1016,7 +1016,9 @@ class KbSimulationExcelService
 
         if ($requestedTenor !== null && $requestedTenor > 0) {
             $ageOnlyRows = $rows->filter(function (InsuranceRate $row) {
-                return $row->tenor === null;
+                // Tenor 0 diperlakukan sama dengan null (age-only) untuk
+                // database yang kolom tenornya terlanjur NOT NULL.
+                return $row->tenor === null || (int) $row->tenor <= 0;
             });
 
             return $ageOnlyRows->first();
@@ -1053,7 +1055,7 @@ class KbSimulationExcelService
         }
 
         $tenorRows = $candidateRows->filter(function (InsuranceRate $row) {
-            return $row->tenor !== null;
+            return $row->tenor !== null && (int) $row->tenor > 0;
         });
 
         if ($tenorRows->isNotEmpty()) {
@@ -1130,7 +1132,7 @@ class KbSimulationExcelService
         $ageTenorValues = $ageRows->map(function (InsuranceRate $row) {
             return $row->tenor !== null ? (int) $row->tenor : null;
         })->filter(function (?int $tenor): bool {
-            return $tenor !== null;
+            return $tenor !== null && $tenor > 0;
         });
 
         if (strtolower(trim($product)) === 'regular' && $ageTenorValues->isNotEmpty() && $ageTenorValues->max() <= 15) {

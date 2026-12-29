@@ -584,6 +584,35 @@ class KbSimulationExcelServiceTest extends TestCase
         }
     }
 
+    public function test_it_treats_tenor_zero_insurance_rows_as_age_only_rates(): void
+    {
+        // Database dengan kolom tenor NOT NULL hanya bisa menyimpan 0
+        // sebagai penanda age-only; tarifnya tetap harus menang untuk KS.
+        InsuranceRate::query()->create([
+            'product' => 'Regular',
+            'bank_tujuan' => null,
+            'pendana' => 'KS',
+            'tenor' => 0,
+            'usia' => '70-74',
+            'premium_per_million' => 200,
+        ]);
+        InsuranceRate::query()->create([
+            'product' => 'Regular',
+            'bank_tujuan' => 'KB',
+            'pendana' => null,
+            'tenor' => 60,
+            'usia' => null,
+            'premium_per_million' => 100,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $method = new \ReflectionMethod($service, 'resolveInsurancePercent');
+        $method->setAccessible(true);
+
+        $percent = $method->invoke($service, 'KB', 'Regular', 60, 72, 'KS');
+        $this->assertEqualsWithDelta(0.20, (float) $percent, 0.0000001);
+    }
+
     public function test_calculate_uses_ks_insurance_rate_for_ks_pendana(): void
     {
         ProductStruct::query()->create([
