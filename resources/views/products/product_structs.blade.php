@@ -4,11 +4,26 @@
 @php
     $currentSort = $sort ?? 'produk';
     $currentDirection = $direction ?? 'asc';
-    $sortUrl = function ($key) use ($currentSort, $currentDirection) {
-        return route('pam.index', [
+    $selectedBankTujuan = $selectedBankTujuan ?? '';
+    $selectedPendana = $selectedPendana ?? '';
+    $selectedJenisPensiun = $selectedJenisPensiun ?? '';
+    $sortUrl = function ($key) use ($currentSort, $currentDirection, $selectedBankTujuan, $selectedPendana, $selectedJenisPensiun) {
+        $params = [
             'sort' => $key,
             'direction' => ($currentSort === $key && $currentDirection === 'asc') ? 'desc' : 'asc',
-        ]);
+        ];
+
+        if ($selectedBankTujuan !== '') {
+            $params['bank_tujuan'] = $selectedBankTujuan;
+        }
+        if ($selectedPendana !== '') {
+            $params['pendana'] = $selectedPendana;
+        }
+        if ($selectedJenisPensiun !== '') {
+            $params['jenis_pensiun'] = $selectedJenisPensiun;
+        }
+
+        return route('pam.index', $params);
     };
     $sortArrow = function ($key) use ($currentSort, $currentDirection) {
         if ($currentSort !== $key) {
@@ -82,10 +97,47 @@
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
+    <form method="GET" action="{{ route('pam.index') }}" class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="sort" value="{{ $currentSort }}">
+        <input type="hidden" name="direction" value="{{ $currentDirection }}">
+        <div class="col-md-3">
+            <label class="form-label" for="filter-bank-tujuan">Bank Tujuan</label>
+            <select id="filter-bank-tujuan" name="bank_tujuan" class="form-select">
+                <option value="">Semua Bank Tujuan</option>
+                @foreach(($bankTujuanOptions ?? []) as $bankTujuanOption)
+                    <option value="{{ $bankTujuanOption }}" {{ $selectedBankTujuan === $bankTujuanOption ? 'selected' : '' }}>{{ $bankTujuanOption }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="filter-pendana">Pendana</label>
+            <select id="filter-pendana" name="pendana" class="form-select">
+                <option value="">Semua Pendana</option>
+                @foreach(($pendanaFilterOptions ?? []) as $pendanaOption)
+                    <option value="{{ $pendanaOption }}" {{ $selectedPendana === $pendanaOption ? 'selected' : '' }}>{{ $pendanaOption }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="filter-jenis-pensiun">Jenis Pensiun</label>
+            <select id="filter-jenis-pensiun" name="jenis_pensiun" class="form-select">
+                <option value="">Semua Jenis Pensiun</option>
+                @foreach(($jenisPensiunOptions ?? []) as $jenisPensiunOption)
+                    <option value="{{ $jenisPensiunOption }}" {{ $selectedJenisPensiun === $jenisPensiunOption ? 'selected' : '' }}>{{ $jenisPensiunOption }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a href="{{ route('pam.index') }}" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </form>
+
     <div class="pam-table-scroll">
         <table class="table table-bordered table-striped align-middle mb-0">
             <thead class="table-light">
                 <tr>
+                    <th>Aksi</th>
                     <th><a href="{{ $sortUrl('produk') }}" class="text-decoration-none text-dark">Produk{{ $sortArrow('produk') }}</a></th>
                     <th><a href="{{ $sortUrl('kantor_bayar') }}" class="text-decoration-none text-dark">Kantor Bayar{{ $sortArrow('kantor_bayar') }}</a></th>
                     <th><a href="{{ $sortUrl('pendana') }}" class="text-decoration-none text-dark">Pendana{{ $sortArrow('pendana') }}</a></th>
@@ -108,7 +160,6 @@
                     <th><a href="{{ $sortUrl('data_maintenance') }}" class="text-decoration-none text-dark">Data Maintenance{{ $sortArrow('data_maintenance') }}</a></th>
                     <th><a href="{{ $sortUrl('usia_masuk_max') }}" class="text-decoration-none text-dark">Usia Masuk Max{{ $sortArrow('usia_masuk_max') }}</a></th>
                     <th><a href="{{ $sortUrl('sort_order') }}" class="text-decoration-none text-dark">Sort{{ $sortArrow('sort_order') }}</a></th>
-                    <th>Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -124,6 +175,17 @@
                 @endphp
                 @forelse($items as $item)
                     <tr>
+                        <td>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a href="{{ route('pam.create', ['copy' => $item->id]) }}" class="btn btn-sm btn-outline-primary">Copy</a>
+                                <a href="{{ route('pam.edit', $item) }}" class="btn btn-sm btn-warning">Edit</a>
+                                <form action="{{ route('pam.destroy', $item) }}" method="POST" onsubmit="return confirm('Yakin hapus data RAC ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                                </form>
+                            </div>
+                        </td>
                         <td>{{ $item->produk }}</td>
                         <td>{{ $item->kantor_bayar }}</td>
                         <td>{{ $item->pendana }}</td>
@@ -146,17 +208,6 @@
                         <td>{{ $item->data_maintenance }}</td>
                         <td>{{ $item->usia_masuk_max }}</td>
                         <td>{{ $item->sort_order }}</td>
-                        <td>
-                            <div class="d-flex gap-2 flex-wrap">
-                                <a href="{{ route('pam.create', ['copy' => $item->id]) }}" class="btn btn-sm btn-outline-primary">Copy</a>
-                                <a href="{{ route('pam.edit', $item) }}" class="btn btn-sm btn-warning">Edit</a>
-                                <form action="{{ route('pam.destroy', $item) }}" method="POST" onsubmit="return confirm('Yakin hapus data RAC ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                                </form>
-                            </div>
-                        </td>
                     </tr>
                 @empty
                     <tr>

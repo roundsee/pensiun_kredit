@@ -201,4 +201,101 @@ class ProductStructPendanaFieldTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['AT-BRI-Platinum-Sendiri', 'CKB-KB-Platinum-Sendiri']);
     }
+
+    public function test_rac_index_can_be_filtered_by_bank_tujuan_pendana_and_jenis_pensiun(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'AT',
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-BRI-Platinum-Janda',
+            'kantor_bayar' => 'BRI',
+            'pendana' => 'AT',
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'CKB',
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Regular-Duda',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'CKB',
+        ]);
+
+        $admin = $this->makeAdminUser();
+
+        // Opsi dropdown filter berasal dari nilai aktual di tabel.
+        $this->actingAs($admin)
+            ->get(route('pam.index'))
+            ->assertOk()
+            ->assertSee('<option value="KB"', false)
+            ->assertSee('<option value="CKB"', false)
+            ->assertSee('<option value="Janda"', false);
+
+        // Filter bank tujuan.
+        $this->actingAs($admin)
+            ->get(route('pam.index', ['bank_tujuan' => 'KB']))
+            ->assertOk()
+            ->assertSeeInOrder(['CKB-KB-Platinum-Sendiri', 'CKB-KB-Regular-Duda'])
+            ->assertDontSee('AT-MANTAP-Platinum-Sendiri')
+            ->assertDontSee('AT-BRI-Platinum-Janda')
+            ->assertSee('<option value="KB" selected', false)
+            // Tautan sorting mempertahankan filter aktif.
+            ->assertSee('bank_tujuan=KB', false);
+
+        // Filter pendana.
+        $this->actingAs($admin)
+            ->get(route('pam.index', ['pendana' => 'AT']))
+            ->assertOk()
+            ->assertSeeInOrder(['AT-BRI-Platinum-Janda', 'AT-MANTAP-Platinum-Sendiri'])
+            ->assertDontSee('CKB-KB-Platinum-Sendiri')
+            ->assertDontSee('CKB-KB-Regular-Duda');
+
+        // Filter jenis pensiun (segmen terakhir kode produk).
+        $this->actingAs($admin)
+            ->get(route('pam.index', ['jenis_pensiun' => 'Sendiri']))
+            ->assertOk()
+            ->assertSeeInOrder(['AT-MANTAP-Platinum-Sendiri', 'CKB-KB-Platinum-Sendiri'])
+            ->assertDontSee('AT-BRI-Platinum-Janda')
+            ->assertDontSee('CKB-KB-Regular-Duda');
+
+        // Kombinasi ketiga filter.
+        $this->actingAs($admin)
+            ->get(route('pam.index', [
+                'bank_tujuan' => 'KB',
+                'pendana' => 'CKB',
+                'jenis_pensiun' => 'Duda',
+            ]))
+            ->assertOk()
+            ->assertSee('CKB-KB-Regular-Duda')
+            ->assertDontSee('AT-MANTAP-Platinum-Sendiri')
+            ->assertDontSee('AT-BRI-Platinum-Janda')
+            ->assertDontSee('CKB-KB-Platinum-Sendiri');
+    }
+
+    public function test_rac_index_ignores_unknown_filter_values(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'CKB',
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-BRI-Platinum-Sendiri',
+            'kantor_bayar' => 'BRI',
+            'pendana' => 'AT',
+        ]);
+
+        $this->actingAs($this->makeAdminUser())
+            ->get(route('pam.index', [
+                'bank_tujuan' => 'TIDAKADA',
+                'pendana' => 'ZZZ',
+                'jenis_pensiun' => 'Ngaco',
+            ]))
+            ->assertOk()
+            ->assertSeeInOrder(['AT-BRI-Platinum-Sendiri', 'CKB-KB-Platinum-Sendiri']);
+    }
 }

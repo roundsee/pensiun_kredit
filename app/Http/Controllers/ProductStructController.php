@@ -49,7 +49,62 @@ class ProductStructController extends Controller
             $direction = 'asc';
         }
 
-        $query = ProductStruct::query()->orderBy($sort, $direction);
+        // Opsi filter diambil dari nilai aktual di product_struct.
+        $bankTujuanOptions = ProductStruct::query()
+            ->whereNotNull('kantor_bayar')
+            ->where('kantor_bayar', '!=', '')
+            ->select('kantor_bayar')
+            ->distinct()
+            ->orderBy('kantor_bayar')
+            ->pluck('kantor_bayar')
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->values()
+            ->all();
+
+        $pendanaFilterOptions = ProductStruct::query()
+            ->whereNotNull('pendana')
+            ->where('pendana', '!=', '')
+            ->select('pendana')
+            ->distinct()
+            ->orderBy('pendana')
+            ->pluck('pendana')
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->values()
+            ->all();
+
+        $jenisPensiunOptions = $this->racJenisPensiunOptions();
+
+        $selectedBankTujuan = trim((string) $request->query('bank_tujuan', ''));
+        if (! in_array($selectedBankTujuan, $bankTujuanOptions, true)) {
+            $selectedBankTujuan = '';
+        }
+
+        $selectedPendana = trim((string) $request->query('pendana', ''));
+        if (! in_array($selectedPendana, $pendanaFilterOptions, true)) {
+            $selectedPendana = '';
+        }
+
+        $selectedJenisPensiun = trim((string) $request->query('jenis_pensiun', ''));
+        if (! in_array($selectedJenisPensiun, $jenisPensiunOptions, true)) {
+            $selectedJenisPensiun = '';
+        }
+
+        $query = ProductStruct::query();
+
+        if ($selectedBankTujuan !== '') {
+            $query->where('kantor_bayar', $selectedBankTujuan);
+        }
+        if ($selectedPendana !== '') {
+            $query->where('pendana', $selectedPendana);
+        }
+        if ($selectedJenisPensiun !== '') {
+            // Jenis pensiun adalah segmen terakhir kode produk (mis. ...-Sendiri).
+            $query->where('produk', 'like', '%-'.$selectedJenisPensiun);
+        }
+
+        $query->orderBy($sort, $direction);
 
         // Urutan sekunder yang stabil: produk, lalu kantor bayar.
         foreach (['produk', 'kantor_bayar'] as $secondaryColumn) {
@@ -60,7 +115,17 @@ class ProductStructController extends Controller
 
         $items = $query->paginate(20);
 
-        return view('products.product_structs', compact('items', 'sort', 'direction'));
+        return view('products.product_structs', compact(
+            'items',
+            'sort',
+            'direction',
+            'bankTujuanOptions',
+            'pendanaFilterOptions',
+            'jenisPensiunOptions',
+            'selectedBankTujuan',
+            'selectedPendana',
+            'selectedJenisPensiun'
+        ));
     }
 
     public function create(Request $request)
@@ -165,6 +230,47 @@ class ProductStructController extends Controller
         $productStruct->delete();
 
         return redirect()->route('pam.index')->with('success', 'Data PAM berhasil dihapus.');
+    }
+
+    /**
+     * Opsi jenis pensiun untuk filter RAC: segmen terakhir kode produk
+     * (mis. AT-MANTAP-Platinum-Sendiri -> Sendiri), diurutkan dengan
+     * urutan baku Sendiri, Janda, Duda, Yatim di depan.
+     *
+     * @return array<int, string>
+     */
+    private function racJenisPensiunOptions(): array
+    {
+        $suffixes = ProductStruct::query()
+            ->pluck('produk')
+            ->map(function ($produk) {
+                $parts = array_values(array_filter(
+                    array_map('trim', explode('-', trim((string) $produk))),
+                    fn ($part) => $part !== ''
+                ));
+
+                return $parts !== [] ? end($parts) : '';
+            })
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $sorted = [];
+        foreach (['Sendiri', 'Janda', 'Duda', 'Yatim'] as $preferred) {
+            foreach ($suffixes as $suffix) {
+                if (strcasecmp($suffix, $preferred) === 0) {
+                    $sorted[] = $suffix;
+                }
+            }
+        }
+        foreach ($suffixes as $suffix) {
+            if (! in_array($suffix, $sorted, true)) {
+                $sorted[] = $suffix;
+            }
+        }
+
+        return $sorted;
     }
 
     /**
