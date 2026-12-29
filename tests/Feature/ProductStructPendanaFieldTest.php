@@ -115,4 +115,90 @@ class ProductStructPendanaFieldTest extends TestCase
         $this->assertNotNull($pendanaRow);
         $this->assertSame('CKB', $pendanaRow['value']);
     }
+
+    public function test_rac_index_defaults_to_sorting_by_produk_then_kantor_bayar(): void
+    {
+        // sort_order sengaja berlawanan dengan urutan abjad produk.
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'CKB',
+            'sort_order' => 1,
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'AT',
+            'sort_order' => 2,
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-BRI-Platinum-Sendiri',
+            'kantor_bayar' => 'BRI',
+            'pendana' => 'AT',
+            'sort_order' => 3,
+        ]);
+
+        $this->actingAs($this->makeAdminUser())
+            ->get(route('pam.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'AT-BRI-Platinum-Sendiri',
+                'AT-MANTAP-Platinum-Sendiri',
+                'CKB-KB-Platinum-Sendiri',
+            ])
+            // Header Produk aktif (asc) sehingga klik berikutnya membalik ke desc.
+            ->assertSee('sort=produk&amp;direction=desc', false)
+            ->assertSee('Produk ▲', false);
+    }
+
+    public function test_rac_index_sorts_by_clicked_header_column_and_toggles_direction(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'AT-MANTAP-Platinum-Janda',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'AT',
+            'rate_percent' => 0.20,
+            'sort_order' => 1,
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-BRI-Platinum-Janda',
+            'kantor_bayar' => 'BRI',
+            'pendana' => 'AT',
+            'rate_percent' => 0.10,
+            'sort_order' => 2,
+        ]);
+
+        $this->actingAs($this->makeAdminUser())
+            ->get(route('pam.index', ['sort' => 'rate_percent', 'direction' => 'asc']))
+            ->assertOk()
+            ->assertSeeInOrder(['AT-BRI-Platinum-Janda', 'AT-MANTAP-Platinum-Janda'])
+            ->assertSee('Rate % ▲', false);
+
+        $this->actingAs($this->makeAdminUser())
+            ->get(route('pam.index', ['sort' => 'rate_percent', 'direction' => 'desc']))
+            ->assertOk()
+            ->assertSeeInOrder(['AT-MANTAP-Platinum-Janda', 'AT-BRI-Platinum-Janda'])
+            ->assertSee('Rate % ▼', false);
+    }
+
+    public function test_rac_index_ignores_unknown_sort_column_and_direction(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'CKB',
+            'sort_order' => 1,
+        ]);
+        ProductStruct::query()->create([
+            'produk' => 'AT-BRI-Platinum-Sendiri',
+            'kantor_bayar' => 'BRI',
+            'pendana' => 'AT',
+            'sort_order' => 2,
+        ]);
+
+        $this->actingAs($this->makeAdminUser())
+            ->get(route('pam.index', ['sort' => 'tidak_ada', 'direction' => 'sideways']))
+            ->assertOk()
+            ->assertSeeInOrder(['AT-BRI-Platinum-Sendiri', 'CKB-KB-Platinum-Sendiri']);
+    }
 }

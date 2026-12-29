@@ -1,6 +1,23 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $currentSort = $sort ?? 'produk';
+    $currentDirection = $direction ?? 'asc';
+    $sortUrl = function ($key) use ($currentSort, $currentDirection) {
+        return route('pam.index', [
+            'sort' => $key,
+            'direction' => ($currentSort === $key && $currentDirection === 'asc') ? 'desc' : 'asc',
+        ]);
+    };
+    $sortArrow = function ($key) use ($currentSort, $currentDirection) {
+        if ($currentSort !== $key) {
+            return '';
+        }
+
+        return $currentDirection === 'desc' ? ' ▼' : ' ▲';
+    };
+@endphp
 <style>
     .pam-table-scroll {
         max-height: 70vh;
@@ -69,28 +86,28 @@
         <table class="table table-bordered table-striped align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Produk</th>
-                    <th>Kantor Bayar</th>
-                    <th>Pendana</th>
-                    <th>Plafond Min</th>
-                    <th>Plafond Max</th>
-                    <th>Tenor Max</th>
-                    <th>Rate %</th>
-                    <th>Provisi %</th>
-                    <th>Usia Masuk Min</th>
-                    <th>Usia Max</th>
-                    <th>Admin %</th>
-                    <th>Blokir</th>
-                    <th>Simpanan Pokok</th>
-                    <th>Taspen</th>
-                    <th>Tata Laksana</th>
-                    <th>Max Ext Fee</th>
-                    <th>Admin Angsuran %</th>
-                    <th>DBR %</th>
-                    <th>Asabri</th>
-                    <th>Data Maintenance</th>
-                    <th>Usia Masuk Max</th>
-                    <th>Sort</th>
+                    <th><a href="{{ $sortUrl('produk') }}" class="text-decoration-none text-dark">Produk{{ $sortArrow('produk') }}</a></th>
+                    <th><a href="{{ $sortUrl('kantor_bayar') }}" class="text-decoration-none text-dark">Kantor Bayar{{ $sortArrow('kantor_bayar') }}</a></th>
+                    <th><a href="{{ $sortUrl('pendana') }}" class="text-decoration-none text-dark">Pendana{{ $sortArrow('pendana') }}</a></th>
+                    <th><a href="{{ $sortUrl('plafond_min') }}" class="text-decoration-none text-dark">Plafond Min{{ $sortArrow('plafond_min') }}</a></th>
+                    <th><a href="{{ $sortUrl('plafond_max') }}" class="text-decoration-none text-dark">Plafond Max{{ $sortArrow('plafond_max') }}</a></th>
+                    <th><a href="{{ $sortUrl('tenor_max') }}" class="text-decoration-none text-dark">Tenor Max{{ $sortArrow('tenor_max') }}</a></th>
+                    <th><a href="{{ $sortUrl('rate_percent') }}" class="text-decoration-none text-dark">Rate %{{ $sortArrow('rate_percent') }}</a></th>
+                    <th><a href="{{ $sortUrl('provisi_percent') }}" class="text-decoration-none text-dark">Provisi %{{ $sortArrow('provisi_percent') }}</a></th>
+                    <th><a href="{{ $sortUrl('usia_masuk_min') }}" class="text-decoration-none text-dark">Usia Masuk Min{{ $sortArrow('usia_masuk_min') }}</a></th>
+                    <th><a href="{{ $sortUrl('usia_max') }}" class="text-decoration-none text-dark">Usia Max{{ $sortArrow('usia_max') }}</a></th>
+                    <th><a href="{{ $sortUrl('admin_percent') }}" class="text-decoration-none text-dark">Admin %{{ $sortArrow('admin_percent') }}</a></th>
+                    <th><a href="{{ $sortUrl('blokir_angsuran') }}" class="text-decoration-none text-dark">Blokir{{ $sortArrow('blokir_angsuran') }}</a></th>
+                    <th><a href="{{ $sortUrl('simpanan_pokok') }}" class="text-decoration-none text-dark">Simpanan Pokok{{ $sortArrow('simpanan_pokok') }}</a></th>
+                    <th><a href="{{ $sortUrl('taspen') }}" class="text-decoration-none text-dark">Taspen{{ $sortArrow('taspen') }}</a></th>
+                    <th><a href="{{ $sortUrl('tata_laksana') }}" class="text-decoration-none text-dark">Tata Laksana{{ $sortArrow('tata_laksana') }}</a></th>
+                    <th><a href="{{ $sortUrl('max_ext_fee') }}" class="text-decoration-none text-dark">Max Ext Fee{{ $sortArrow('max_ext_fee') }}</a></th>
+                    <th><a href="{{ $sortUrl('admin_angsuran_percent') }}" class="text-decoration-none text-dark">Admin Angsuran %{{ $sortArrow('admin_angsuran_percent') }}</a></th>
+                    <th><a href="{{ $sortUrl('dbr_percent') }}" class="text-decoration-none text-dark">DBR %{{ $sortArrow('dbr_percent') }}</a></th>
+                    <th><a href="{{ $sortUrl('asabri') }}" class="text-decoration-none text-dark">Asabri{{ $sortArrow('asabri') }}</a></th>
+                    <th><a href="{{ $sortUrl('data_maintenance') }}" class="text-decoration-none text-dark">Data Maintenance{{ $sortArrow('data_maintenance') }}</a></th>
+                    <th><a href="{{ $sortUrl('usia_masuk_max') }}" class="text-decoration-none text-dark">Usia Masuk Max{{ $sortArrow('usia_masuk_max') }}</a></th>
+                    <th><a href="{{ $sortUrl('sort_order') }}" class="text-decoration-none text-dark">Sort{{ $sortArrow('sort_order') }}</a></th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -151,7 +168,7 @@
     </div>
 
     <div class="mt-3">
-        {{ $items->links('vendor.pagination.numeric-only') }}
+        {{ $items->withQueryString()->links('vendor.pagination.numeric-only') }}
     </div>
 </div>
 @endsection

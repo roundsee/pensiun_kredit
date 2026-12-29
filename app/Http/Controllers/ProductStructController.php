@@ -9,14 +9,58 @@ use Illuminate\Validation\Rule;
 
 class ProductStructController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $items = ProductStruct::query()
-            ->orderBy('sort_order')
-            ->orderBy('produk')
-            ->paginate(20);
+        // Urutan default RAC: produk, lalu kantor bayar (bank tujuan).
+        // Header tabel bisa diklik untuk mengurutkan kolom lain (asc/desc)
+        // lewat parameter ?sort=<kolom>&direction=<asc|desc>.
+        $sortableColumns = [
+            'produk',
+            'kantor_bayar',
+            'pendana',
+            'plafond_min',
+            'plafond_max',
+            'tenor_max',
+            'rate_percent',
+            'provisi_percent',
+            'usia_masuk_min',
+            'usia_max',
+            'admin_percent',
+            'blokir_angsuran',
+            'simpanan_pokok',
+            'taspen',
+            'tata_laksana',
+            'max_ext_fee',
+            'admin_angsuran_percent',
+            'dbr_percent',
+            'asabri',
+            'data_maintenance',
+            'usia_masuk_max',
+            'sort_order',
+        ];
 
-        return view('products.product_structs', compact('items'));
+        $sort = (string) $request->query('sort', 'produk');
+        if (! in_array($sort, $sortableColumns, true)) {
+            $sort = 'produk';
+        }
+
+        $direction = (string) $request->query('direction', 'asc');
+        if (! in_array($direction, ['asc', 'desc'], true)) {
+            $direction = 'asc';
+        }
+
+        $query = ProductStruct::query()->orderBy($sort, $direction);
+
+        // Urutan sekunder yang stabil: produk, lalu kantor bayar.
+        foreach (['produk', 'kantor_bayar'] as $secondaryColumn) {
+            if ($secondaryColumn !== $sort) {
+                $query->orderBy($secondaryColumn);
+            }
+        }
+
+        $items = $query->paginate(20);
+
+        return view('products.product_structs', compact('items', 'sort', 'direction'));
     }
 
     public function create(Request $request)
