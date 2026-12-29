@@ -233,6 +233,12 @@ function kbSimulasiForm() {
         instansiOptions: ['TASPEN', 'ASABRI'],
         pendanaOptions: Array.isArray(options.pendana) ? options.pendana : [],
         appliedPendana: '',
+        // Nilai override yang terakhir terisi otomatis dari product_struct,
+        // agar bisa dimuat ulang dari struct baru saat pilihan berganti
+        // tanpa menimpa nilai yang diedit manual pengguna.
+        appliedRatePercentOverride: null,
+        appliedAdminAngsuranPercentOverride: null,
+        appliedSimpananPokok: null,
         excelRows: [
             { cell: 'E10', label: 'Produk', type: 'select', key: 'produk', optionsKey: 'produk', allowEmpty: true },
             { cell: 'E11', label: 'Jenis Pensiun', type: 'select', key: 'jenis_pensiun', optionsKey: 'jenis_pensiun' },
@@ -486,9 +492,13 @@ function kbSimulasiForm() {
         getStruct() {
             if (!this.productStructs) return null;
 
+            const bankNormalized = this.normalizeBankKey(this.form.bank_tujuan);
             const keys = [
                 this.getProductKey(),
                 `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`,
+                [this.resolveKodePendana(), bankNormalized, this.form.produk, this.form.jenis_pensiun]
+                    .filter((item) => String(item || '').trim() !== '').join('-'),
+                `${bankNormalized}-${this.form.produk}-${this.form.jenis_pensiun}`,
                 `${this.form.produk}-${this.form.jenis_pensiun}`,
                 String(this.form.produk || ''),
             ];
@@ -680,39 +690,57 @@ function kbSimulasiForm() {
 
             this.applyAutoProdukByAge();
             
-            const struct = this.getStruct();
-            if (this.form.produk && struct) {
-                
-                if ((this.form.rate_percent_override === '' || this.form.rate_percent_override === null) && struct.rate_percent !== undefined) {
-                    this.form.rate_percent_override = Math.round(Number(struct.rate_percent * 100));
-                }
-                
-                if ((this.form.admin_angsuran_percent_override === '' || this.form.admin_angsuran_percent_override === null) && struct.admin_angsuran_percent !== undefined) {
-                    this.form.admin_angsuran_percent_override = Number((Number(struct.admin_angsuran_percent || 0) * 100).toFixed(2));
-                }
-
-                if ((this.form.simpanan_pokok === '' || this.form.simpanan_pokok === null || typeof this.form.simpanan_pokok === 'undefined') && struct.simpanan_pokok !== undefined) {
-                    this.form.simpanan_pokok = Number(struct.simpanan_pokok || 0);
-                }
-            }
-
-            this.clampExtFeeOverride();
+            this.updateRateDefaults();
         },
 
         updateRateDefaults() {
             const struct = this.getStruct();
-            if (this.form.produk && struct) {
-                
-                if ((this.form.rate_percent_override === null || this.form.rate_percent_override === '' || typeof this.form.rate_percent_override === 'undefined') && struct.rate_percent !== undefined) {
-                    this.form.rate_percent_override = Math.round(Number(struct.rate_percent * 100));
-                }
-                
-                if ((this.form.admin_angsuran_percent_override === null || this.form.admin_angsuran_percent_override === '' || typeof this.form.admin_angsuran_percent_override === 'undefined') && struct.admin_angsuran_percent !== undefined) {
-                    this.form.admin_angsuran_percent_override = Number((Number(struct.admin_angsuran_percent || 0) * 100).toFixed(2));
+            const isEmptyValue = (value) => value === null || value === undefined || String(value).trim() === '';
+            const isAutoValue = (current, applied) => applied !== null && applied !== undefined
+                && !isEmptyValue(current)
+                && Number(current) === Number(applied);
+
+            if (struct && this.form.produk) {
+                if (struct.rate_percent !== undefined) {
+                    const nextRate = Math.round(Number(struct.rate_percent * 100));
+                    if (isEmptyValue(this.form.rate_percent_override)
+                        || isAutoValue(this.form.rate_percent_override, this.appliedRatePercentOverride)) {
+                        this.form.rate_percent_override = nextRate;
+                        this.appliedRatePercentOverride = nextRate;
+                    }
                 }
 
-                if ((this.form.simpanan_pokok === null || this.form.simpanan_pokok === '' || typeof this.form.simpanan_pokok === 'undefined') && struct.simpanan_pokok !== undefined) {
-                    this.form.simpanan_pokok = Number(struct.simpanan_pokok || 0);
+                if (struct.admin_angsuran_percent !== undefined) {
+                    const nextAdminAngsuran = Number((Number(struct.admin_angsuran_percent || 0) * 100).toFixed(2));
+                    if (isEmptyValue(this.form.admin_angsuran_percent_override)
+                        || isAutoValue(this.form.admin_angsuran_percent_override, this.appliedAdminAngsuranPercentOverride)) {
+                        this.form.admin_angsuran_percent_override = nextAdminAngsuran;
+                        this.appliedAdminAngsuranPercentOverride = nextAdminAngsuran;
+                    }
+                }
+
+                if (struct.simpanan_pokok !== undefined) {
+                    const nextSimpananPokok = Number(struct.simpanan_pokok || 0);
+                    if (isEmptyValue(this.form.simpanan_pokok)
+                        || isAutoValue(this.form.simpanan_pokok, this.appliedSimpananPokok)) {
+                        this.form.simpanan_pokok = nextSimpananPokok;
+                        this.appliedSimpananPokok = nextSimpananPokok;
+                    }
+                }
+            } else {
+                // Struct tidak ditemukan: kosongkan nilai yang sebelumnya
+                // terisi otomatis dari struct lain agar tidak basi.
+                if (isAutoValue(this.form.rate_percent_override, this.appliedRatePercentOverride)) {
+                    this.form.rate_percent_override = '';
+                    this.appliedRatePercentOverride = null;
+                }
+                if (isAutoValue(this.form.admin_angsuran_percent_override, this.appliedAdminAngsuranPercentOverride)) {
+                    this.form.admin_angsuran_percent_override = '';
+                    this.appliedAdminAngsuranPercentOverride = null;
+                }
+                if (isAutoValue(this.form.simpanan_pokok, this.appliedSimpananPokok)) {
+                    this.form.simpanan_pokok = '';
+                    this.appliedSimpananPokok = null;
                 }
             }
 

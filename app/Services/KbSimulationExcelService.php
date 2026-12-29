@@ -774,6 +774,26 @@ class KbSimulationExcelService
             $candidates[] = $prefixedKey;
         }
 
+        // Varian bank ternormalisasi (mis. "BANK MANTAP" -> "MANTAP") untuk
+        // opsi bank tujuan yang memakai awalan BANK/PT di dropdown.
+        $normalizedBank = $this->normalizeBankKey($bank);
+        if ($normalizedBank !== '' && $normalizedBank !== $bank) {
+            $normalizedPendanaKey = implode('-', array_filter([
+                $this->resolveKodePendana($bank, $pendana, $produk),
+                $normalizedBank,
+                $product,
+                $jenis,
+            ], fn ($piece) => trim((string) $piece) !== ''));
+            if ($normalizedPendanaKey !== '') {
+                $candidates[] = $normalizedPendanaKey;
+            }
+
+            $normalizedPrefixedKey = implode('-', array_filter([$normalizedBank, $product, $jenis], fn ($piece) => trim((string) $piece) !== ''));
+            if ($normalizedPrefixedKey !== '') {
+                $candidates[] = $normalizedPrefixedKey;
+            }
+        }
+
         $plainKey = implode('-', array_filter([$product, $jenis], fn ($piece) => trim((string) $piece) !== ''));
         if ($plainKey !== '') {
             $candidates[] = $plainKey;

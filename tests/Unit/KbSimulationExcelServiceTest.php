@@ -951,6 +951,20 @@ class KbSimulationExcelServiceTest extends TestCase
         $this->assertSame(['CKB-KB-Platinum-Sendiri', 'KB-Platinum-Sendiri', 'Platinum-Sendiri', 'Platinum'], $keys);
     }
 
+    public function test_it_resolves_product_struct_with_normalized_bank_name(): void
+    {
+        $service = new KbSimulationExcelService();
+        $method = new \ReflectionMethod($service, 'resolveProductStructKeys');
+        $method->setAccessible(true);
+
+        $keys = $method->invoke($service, 'BANK MANTAP', 'Platinum', 'Sendiri');
+
+        // Opsi bank tujuan berawalan BANK tetap menemukan struct AT-MANTAP-....
+        $this->assertContains('AT-BANK MANTAP-Platinum-Sendiri', $keys);
+        $this->assertContains('AT-MANTAP-Platinum-Sendiri', $keys);
+        $this->assertContains('MANTAP-Platinum-Sendiri', $keys);
+    }
+
     public function test_it_builds_product_code_with_pendana_prefix(): void
     {
         $service = new KbSimulationExcelService();
