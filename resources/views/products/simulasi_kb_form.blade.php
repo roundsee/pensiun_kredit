@@ -247,6 +247,7 @@ function kbSimulasiForm() {
             { cell: 'E13', label: 'Bank Asal', type: 'select', key: 'bank_asal', optionsKey: 'bank_asal', allowEmpty: true },
             { cell: 'E14', label: 'Bank Tujuan', type: 'select', key: 'bank_tujuan', optionsKey: 'bank_tujuan', allowEmpty: true },
             { cell: 'E14A', label: 'Pendana', type: 'select', key: 'pendana', optionsKey: 'pendana', allowEmpty: true },
+            { cell: 'E14B', label: 'Produk Struct', type: 'output', key: 'produk_struct', format: 'text' },
             { cell: 'E15', label: '', type: 'blank' },
             { cell: 'E16', label: 'INPUT DATA', type: 'section' },
             { cell: 'E17', label: 'Tanggal Simulasi', type: 'date', key: 'tanggal_simulasi' },
@@ -437,10 +438,11 @@ function kbSimulasiForm() {
         },
 
         normalizeBankKey(value) {
-            return String(value || '')
-                .trim()
-                .toUpperCase()
-                .replace(/^(BANK|PT)\s+/, '');
+            let bank = String(value || '').trim().toUpperCase();
+            while (/^(BANK|PT)\s+/.test(bank)) {
+                bank = bank.replace(/^(BANK|PT)\s+/, '').trim();
+            }
+            return bank;
         },
 
         parseKodeProduk(value) {
@@ -489,8 +491,8 @@ function kbSimulasiForm() {
             return this.getSubmitProduk();
         },
 
-        getStruct() {
-            if (!this.productStructs) return null;
+        getStructKey() {
+            if (!this.productStructs) return '';
 
             const bankNormalized = this.normalizeBankKey(this.form.bank_tujuan);
             const keys = [
@@ -505,14 +507,40 @@ function kbSimulasiForm() {
 
             for (const key of keys) {
                 if (!key) continue;
-                if (this.productStructs[key]) return this.productStructs[key];
+                if (this.productStructs[key]) return key;
 
                 const matchedKey = Object.keys(this.productStructs)
                     .find((item) => item.toUpperCase() === String(key).toUpperCase());
-                if (matchedKey) return this.productStructs[matchedKey];
+                if (matchedKey) return matchedKey;
             }
 
-            return null;
+            // Fallback terakhir: cocokkan segmen akhir "-[produk]-[jenis]".
+            // Preferensikan yang berawalan pendana terpilih; bila bank tujuan
+            // dan pendana masih kosong (simulasi baru), terima kecocokan mana pun
+            // agar nilai default struct tetap ter-load.
+            const produk = String(this.form.produk || '').trim();
+            const jenis = String(this.form.jenis_pensiun || '').trim();
+            if (produk !== '' && jenis !== '') {
+                const suffix = `-${produk}-${jenis}`.toUpperCase();
+                const allKeys = Object.keys(this.productStructs);
+                const kodePendana = this.resolveKodePendana();
+
+                if (kodePendana !== '') {
+                    const matchedKey = allKeys.find((item) => item.toUpperCase().startsWith(`${kodePendana}-`)
+                        && item.toUpperCase().endsWith(suffix));
+                    if (matchedKey) return matchedKey;
+                } else if (String(this.form.bank_tujuan || '').trim() === '') {
+                    const matchedKey = allKeys.find((item) => item.toUpperCase().endsWith(suffix));
+                    if (matchedKey) return matchedKey;
+                }
+            }
+
+            return '';
+        },
+
+        getStruct() {
+            const key = this.getStructKey();
+            return key ? (this.productStructs[key] ?? null) : null;
         },
 
         applyPendanaRules() {
@@ -1564,6 +1592,13 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
         },
         
         getRowDisplayValue(row) {
+            if (row.key === 'produk_struct') {
+                const loadedKey = this.getStructKey();
+                if (loadedKey) return loadedKey;
+
+                const attemptedKey = this.getProductKey();
+                return attemptedKey ? `Tidak ditemukan (${attemptedKey})` : '-';
+            }
             if (row.key === 'umur_text') {
                 if (this.umurRealtimeText && this.umurRealtimeText !== '-') {
                     return this.umurRealtimeText;
