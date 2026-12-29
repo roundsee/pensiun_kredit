@@ -18,9 +18,18 @@
                 <label class="form-label">Produk</label>
                 <input type="text" name="product" class="form-control" value="{{ old('product', $copiedInsuranceRate?->product ?? '') }}" required>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-3">
                 <label class="form-label">Bank Tujuan</label>
                 <input type="text" name="bank_tujuan" class="form-control" value="{{ old('bank_tujuan', $copiedInsuranceRate?->bank_tujuan ?? '') }}" placeholder="contoh: BRI, KB, MANTAP">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Pendana</label>
+                <select name="pendana" class="form-control">
+                    <option value="">- Tanpa Pendana (Umum) -</option>
+                    @foreach(($pendanaOptions ?? []) as $aliasPendana)
+                        <option value="{{ $aliasPendana }}" {{ old('pendana', $copiedInsuranceRate?->pendana ?? '') === $aliasPendana ? 'selected' : '' }}>{{ $aliasPendana }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="col-12">

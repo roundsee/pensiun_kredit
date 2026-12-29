@@ -17,6 +17,7 @@
                 <tr>
                     <th>Produk</th>
                     <th>Bank Tujuan</th>
+                    <th>Pendana</th>
                     <th>Jenis Rate</th>
                     <th>Tenor</th>
                     <th>Usia</th>
@@ -29,6 +30,7 @@
                     <tr>
                         <td>{{ $item->product }}</td>
                         <td>{{ $item->bank_tujuan ?? '-' }}</td>
+                        <td>{{ $item->pendana ?? '-' }}</td>
                         <td>{{ filled($item->usia) ? 'Usia' : 'Tenor' }}</td>
                         <td>{{ $item->tenor ?? '-' }}</td>
                         <td>{{ $item->usia ?? '-' }}</td>
@@ -46,7 +48,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center">Belum ada data Insurance Rate.</td>
+                        <td colspan="8" class="text-center">Belum ada data Insurance Rate.</td>
                     </tr>
                 @endforelse
             </tbody>

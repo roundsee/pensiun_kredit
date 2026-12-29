@@ -537,6 +537,116 @@ class KbSimulationExcelServiceTest extends TestCase
         $this->assertSame(2000000.0, (float) $asabriResult['tata_laksana_plus']);
     }
 
+    public function test_it_resolves_ks_insurance_rate_by_age_band_for_pendana(): void
+    {
+        foreach ([
+            ['usia' => '40-69', 'premium_per_million' => 180],
+            ['usia' => '70-74', 'premium_per_million' => 200],
+            ['usia' => '75-79', 'premium_per_million' => 250],
+            ['usia' => '80-85', 'premium_per_million' => 300],
+        ] as $band) {
+            InsuranceRate::query()->create([
+                'product' => 'Regular',
+                'bank_tujuan' => null,
+                'pendana' => 'KS',
+                'tenor' => null,
+                'usia' => $band['usia'],
+                'premium_per_million' => $band['premium_per_million'],
+            ]);
+        }
+
+        // Tarif bank generik yang seharusnya kalah dari tarif khusus pendana KS.
+        InsuranceRate::query()->create([
+            'product' => 'Regular',
+            'bank_tujuan' => 'KB',
+            'pendana' => null,
+            'tenor' => 60,
+            'usia' => null,
+            'premium_per_million' => 100,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $method = new \ReflectionMethod($service, 'resolveInsurancePercent');
+        $method->setAccessible(true);
+
+        foreach ([
+            40 => 0.18,
+            69 => 0.18,
+            70 => 0.20,
+            74 => 0.20,
+            75 => 0.25,
+            79 => 0.25,
+            80 => 0.30,
+            85 => 0.30,
+        ] as $usia => $expectedPercent) {
+            $percent = $method->invoke($service, 'KB', 'Regular', 60, $usia, 'KS');
+            $this->assertEqualsWithDelta($expectedPercent, (float) $percent, 0.0000001, "usia {$usia}");
+        }
+    }
+
+    public function test_calculate_uses_ks_insurance_rate_for_ks_pendana(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'plafond_min' => 1000000,
+            'plafond_max' => 500000000,
+            'tenor_max' => 120,
+            'rate_percent' => 0.14,
+            'provisi_percent' => 0.01,
+            'usia_masuk_min' => 55,
+            'usia_max' => 80,
+            'admin_percent' => 0.05,
+            'blokir_angsuran' => 2,
+            'taspen' => 850000,
+            'tata_laksana' => 0,
+            'tata_laksana_plus_percent' => 0.01,
+            'admin_angsuran_percent' => 0.10,
+            'dbr_percent' => 0.90,
+            'asabri' => 350000,
+            'usia_masuk_max' => 80,
+            'sort_order' => 1,
+        ]);
+
+        InsuranceRate::query()->create([
+            'product' => 'Platinum',
+            'bank_tujuan' => null,
+            'pendana' => 'KS',
+            'tenor' => null,
+            'usia' => '70-74',
+            'premium_per_million' => 200,
+        ]);
+        InsuranceRate::query()->create([
+            'product' => 'Platinum',
+            'bank_tujuan' => 'KB',
+            'pendana' => null,
+            'tenor' => null,
+            'usia' => null,
+            'premium_per_million' => 100,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $baseInput = [
+            'jenis_pensiun' => 'Sendiri',
+            'bank_tujuan' => 'KB',
+            'tanggal_simulasi' => '2026-08-27',
+            'tanggal_lahir' => '1954-06-02',
+            'gaji_pensiun' => 5000000,
+            'angsuran_lainnya' => 0,
+            'tenor' => 60,
+            'plafond' => 100000000,
+        ];
+
+        // Umur 72 tahun: tarif KS 20% dari plafond.
+        $ksResult = $service->calculate($baseInput + ['produk' => 'KS-KB-Platinum-Sendiri']);
+        $this->assertSame('KS', $ksResult['pendana']);
+        $this->assertSame(20000000.0, (float) $ksResult['asuransi']);
+
+        // Pendana lain (AT) memakai tarif bank generik 10% dari plafond.
+        $atResult = $service->calculate($baseInput + ['produk' => 'Platinum', 'pendana' => 'AT']);
+        $this->assertSame(10000000.0, (float) $atResult['asuransi']);
+    }
+
     public function test_it_uses_product_struct_materai_in_tata_laksana(): void
     {
         ProductStruct::query()->create([

@@ -43,6 +43,7 @@ $rates = [
                 'tenor' => $rate['tenor'],
                 'usia' => null,
             ], [
+                'pendana' => 'AT',
                 'premium_per_million' => (float) $rate['premium_per_million'],
             ]);
         }

@@ -332,7 +332,7 @@ class KbSimulationExcelService
         $provisiPercent = $this->normalizePercent((float) ($struct?->provisi_percent ?? 0));
         $administrasiPercent = $this->normalizePercent((float) ($struct?->admin_percent ?? 0));
         Log::Info("BANK TUJUAN : " . (string) $input['bank_tujuan']);
-        $asuransiPercent = $this->resolveInsurancePercent((string) $input['bank_tujuan'], $produkBase, $tenor,$umurTahun);
+        $asuransiPercent = $this->resolveInsurancePercent((string) $input['bank_tujuan'], $produkBase, $tenor, $umurTahun, $input['pendana'] ?? null);
         Log::Info("Resolved insurance percent: {$asuransiPercent} for bank_tujuan={$input['bank_tujuan']}, product={$input['produk']}, tenor={$tenor}, usia={$umurTahun}");
         $dataMaintenance = (float) ($struct?->data_maintenance ?? 0.0);
         $hasAngsuran = $tenor > 0 && $plafond > 0;
@@ -864,9 +864,9 @@ class KbSimulationExcelService
         return $value;
     }
 
-    private function resolveInsurancePercent(?string $bank_tujuan = null,?string $product = null, ?int $tenor = null,?int $usia = null): float
+    private function resolveInsurancePercent(?string $bank_tujuan = null,?string $product = null, ?int $tenor = null,?int $usia = null, ?string $pendana = null): float
     {
-        Log::info("Resolving insurance percent for bank_tujuan={$bank_tujuan}, product={$product}, tenor={$tenor}, usia={$usia}");
+        Log::info("Resolving insurance percent for bank_tujuan={$bank_tujuan}, product={$product}, tenor={$tenor}, usia={$usia}, pendana={$pendana}");
 
         $defaultValue = TemplateField::query()
             ->where('field_name', 'asuransi')
@@ -879,18 +879,18 @@ class KbSimulationExcelService
         }
 
         $bankValue = trim((string) ($bank_tujuan ?? ''));
-        $rate = $this->findBestInsuranceRate($product, $bankValue, $tenor, $usia);
+        $rate = $this->findBestInsuranceRate($product, $bankValue, $tenor, $usia, $pendana);
 
         if ($rate !== null) {
-            Log::info("Resolved insurance rate for bank_tujuan={$bank_tujuan}, product={$product}, tenor={$tenor}, usia={$usia}: " . $rate->premium_per_million);
+            Log::info("Resolved insurance rate for bank_tujuan={$bank_tujuan}, product={$product}, tenor={$tenor}, usia={$usia}, pendana={$pendana}: " . $rate->premium_per_million);
             return (float) $rate->premium_per_million / 1000.0;
         }
 
-        Log::info("No insurance rate found for bank_tujuan={$bank_tujuan}, product={$product}, tenor={$tenor}, usia={$usia}. Using fallback rate: " . ($defaultValue ?? 'null'));
+        Log::info("No insurance rate found for bank_tujuan={$bank_tujuan}, product={$product}, tenor={$tenor}, usia={$usia}, pendana={$pendana}. Using fallback rate: " . ($defaultValue ?? 'null'));
         return $this->normalizePercent((float) ($defaultValue ?? 0));
     }
 
-    private function findBestInsuranceRate(string $product, string $bank_tujuan, ?int $tenor, ?int $usia): ?InsuranceRate
+    private function findBestInsuranceRate(string $product, string $bank_tujuan, ?int $tenor, ?int $usia, ?string $pendana = null): ?InsuranceRate
     {
         $normalizedProduct = strtolower(trim($product));
         if ($normalizedProduct === '') {
@@ -902,19 +902,51 @@ class KbSimulationExcelService
             ->get();
 
         $bankKey = $this->normalizeInsuranceBank($bank_tujuan);
-        $bankRows = $rows->filter(function (InsuranceRate $row) use ($bankKey) {
-            return $bankKey !== '' && $this->normalizeInsuranceBank($row->bank_tujuan) === $bankKey;
-        });
-        $genericRows = $rows->filter(function (InsuranceRate $row) {
-            return $this->normalizeInsuranceBank($row->bank_tujuan) === '';
-        });
+        $pendanaKey = $this->normalizeInsurancePendana($pendana);
+
+        $rowBankKey = fn (InsuranceRate $row) => $this->normalizeInsuranceBank($row->bank_tujuan);
+        $rowPendanaKey = fn (InsuranceRate $row) => $this->normalizeInsurancePendana($row->pendana);
 
         $candidatePools = [];
-        if ($bankRows->isNotEmpty()) {
-            $candidatePools[] = $bankRows;
-        }
-        if ($genericRows->isNotEmpty()) {
-            $candidatePools[] = $genericRows;
+
+        if ($pendanaKey !== '') {
+            // Tarif khusus pendana didahulukan: cocok pendana+bank, lalu
+            // pendana mana pun banknya (mis. tarif KS per usia untuk semua bank).
+            $pendanaBankRows = $rows->filter(fn (InsuranceRate $row) => $rowPendanaKey($row) === $pendanaKey
+                && $bankKey !== '' && $rowBankKey($row) === $bankKey);
+            if ($pendanaBankRows->isNotEmpty()) {
+                $candidatePools[] = $pendanaBankRows;
+            }
+
+            $pendanaRows = $rows->filter(fn (InsuranceRate $row) => $rowPendanaKey($row) === $pendanaKey);
+            if ($pendanaRows->isNotEmpty()) {
+                $candidatePools[] = $pendanaRows;
+            }
+
+            // Berikutnya tarif bank lama tanpa pendana, lalu tarif generik.
+            // Row berpendana lain sengaja tidak dipakai agar tarif pendana
+            // lain (mis. AT) tidak terpakai untuk simulasi KS.
+            $bankRows = $rows->filter(fn (InsuranceRate $row) => $rowPendanaKey($row) === ''
+                && $bankKey !== '' && $rowBankKey($row) === $bankKey);
+            if ($bankRows->isNotEmpty()) {
+                $candidatePools[] = $bankRows;
+            }
+
+            $genericRows = $rows->filter(fn (InsuranceRate $row) => $rowPendanaKey($row) === ''
+                && $rowBankKey($row) === '');
+            if ($genericRows->isNotEmpty()) {
+                $candidatePools[] = $genericRows;
+            }
+        } else {
+            $bankRows = $rows->filter(fn (InsuranceRate $row) => $bankKey !== '' && $rowBankKey($row) === $bankKey);
+            if ($bankRows->isNotEmpty()) {
+                $candidatePools[] = $bankRows;
+            }
+
+            $genericRows = $rows->filter(fn (InsuranceRate $row) => $rowBankKey($row) === '');
+            if ($genericRows->isNotEmpty()) {
+                $candidatePools[] = $genericRows;
+            }
         }
 
         $fallbackPools = [];
@@ -1112,6 +1144,14 @@ class KbSimulationExcelService
     {
         $value = strtoupper(trim((string) $bank));
         return preg_replace('/^BANK\\s+/', '', $value) ?? $value;
+    }
+
+    private function normalizeInsurancePendana(?string $pendana): string
+    {
+        $value = strtoupper(trim((string) $pendana));
+
+        // BPRKS adalah nama lama pendana KS.
+        return $value === 'BPRKS' ? 'KS' : $value;
     }
 
     private function parseUsiaRange(string $rangeText): ?array

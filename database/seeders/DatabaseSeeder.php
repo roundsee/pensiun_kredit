@@ -46,5 +46,6 @@ class DatabaseSeeder extends Seeder
         $this->call(InsuranceRateSeeder::class);
         $this->call(InsuranceRatesSeederRegular::class);
         $this->call(InsuranceRatesSeeder_mantap::class);
+        $this->call(InsuranceRatesSeeder_ks::class);
     }
 }

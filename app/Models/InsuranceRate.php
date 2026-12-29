@@ -11,6 +11,7 @@ class InsuranceRate extends Model
     protected $fillable = [
         'product',
         'bank_tujuan',
+        'pendana',
         'tenor',
         'usia',
         'premium_per_million',
