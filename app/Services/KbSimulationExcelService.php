@@ -93,12 +93,41 @@ class KbSimulationExcelService
             'kode_area' => '-',
         ], $input);
 
+        // Kode produk kini ditentukan juga oleh pendana:
+        // [pendana]-[bank tujuan]-[regular/platinum]-[jenis pensiun],
+        // mis. AT-MANTAP-Platinum-Sendiri atau CKB-KB-Platinum-Sendiri.
+        // Input lama (produk hanya "Platinum"/"Regular") tetap diterima:
+        // pendana diturunkan dari bank tujuan (KB -> CKB, MANTAP/BRI -> AT).
+        $parsedProduk = $this->parseKodeProduk((string) ($input['produk'] ?? ''));
+        if (trim((string) ($input['pendana'] ?? '')) === '' && $parsedProduk['pendana'] !== '') {
+            $input['pendana'] = $parsedProduk['pendana'];
+        }
+        if (trim((string) ($input['bank_tujuan'] ?? '')) === '' && $parsedProduk['bank_tujuan'] !== '') {
+            $input['bank_tujuan'] = $parsedProduk['bank_tujuan'];
+        }
+        if (trim((string) ($input['jenis_pensiun'] ?? '')) === '' && $parsedProduk['jenis_pensiun'] !== '') {
+            $input['jenis_pensiun'] = $parsedProduk['jenis_pensiun'];
+        }
+
         // BRI hanya tersedia produk Platinum (tidak ada Regular), sehingga
         // produk Regular tetap diperlakukan sebagai Platinum.
         $input['produk'] = $this->resolveEffectiveProduct(
             (string) ($input['bank_tujuan'] ?? ''),
             (string) ($input['produk'] ?? '')
         );
+
+        $input['pendana'] = $this->resolveKodePendana(
+            (string) ($input['bank_tujuan'] ?? ''),
+            $input['pendana'] ?? null,
+            (string) ($input['produk'] ?? '')
+        );
+
+        // Nama produk dasar (Platinum/Regular) untuk lookup tarif asuransi,
+        // karena $input['produk'] kini dapat berupa kode produk lengkap.
+        $parsedProduk = $this->parseKodeProduk((string) ($input['produk'] ?? ''));
+        $input['produk_base'] = $parsedProduk['produk'] !== ''
+            ? $parsedProduk['produk']
+            : (string) ($input['produk'] ?? '');
 
         //$ioFactoryClass = 'PhpOffice\\PhpSpreadsheet\\IOFactory';
         Log::info('Starting calculation without spreadsheet...');
@@ -233,9 +262,18 @@ class KbSimulationExcelService
         $productKeys = $this->resolveProductStructKeys(
             (string) ($input['bank_tujuan'] ?? ''),
             (string) ($input['produk'] ?? ''),
-            (string) ($input['jenis_pensiun'] ?? '')
+            (string) ($input['jenis_pensiun'] ?? ''),
+            $input['pendana'] ?? null
         );
         $struct = $this->firstProductStructForKeys($productKeys);
+
+        $parsedProduk = $this->parseKodeProduk((string) ($input['produk'] ?? ''));
+        $produkBase = (string) ($input['produk_base'] ?? '');
+        if ($produkBase === '') {
+            $produkBase = $parsedProduk['produk'] !== ''
+                ? $parsedProduk['produk']
+                : (string) ($input['produk'] ?? '');
+        }
 
         $tanggalSimulasi = Carbon::parse($input['tanggal_simulasi']);
         $tanggalLahir = Carbon::parse($input['tanggal_lahir']);
@@ -247,7 +285,8 @@ class KbSimulationExcelService
             (string) $input['produk'],
             (string) $input['jenis_pensiun'],
             (string) $input['tanggal_lahir'],
-            (string) $input['tanggal_simulasi']
+            (string) $input['tanggal_simulasi'],
+            $input['pendana'] ?? null
         ) ?? 0;
 
         $angsuranLainnya = (float) ($input['angsuran_lainnya'] ?? 0);
@@ -276,7 +315,8 @@ class KbSimulationExcelService
             $tenorForPlafond,
             $sisaGajiSaatPengajuan,
             $input['rate_percent_override'] ?? null,
-            $input['admin_angsuran_percent_override'] ?? null
+            $input['admin_angsuran_percent_override'] ?? null,
+            $input['pendana'] ?? null
         ) ?? 0.0;
 
         $rateSource = ($input['rate_percent_override'] ?? null) !== null && ($input['rate_percent_override'] ?? '') !== ''
@@ -292,7 +332,7 @@ class KbSimulationExcelService
         $provisiPercent = $this->normalizePercent((float) ($struct?->provisi_percent ?? 0));
         $administrasiPercent = $this->normalizePercent((float) ($struct?->admin_percent ?? 0));
         Log::Info("BANK TUJUAN : " . (string) $input['bank_tujuan']);
-        $asuransiPercent = $this->resolveInsurancePercent((string) $input['bank_tujuan'],(string) $input['produk'], $tenor,$umurTahun); 
+        $asuransiPercent = $this->resolveInsurancePercent((string) $input['bank_tujuan'], $produkBase, $tenor,$umurTahun);
         Log::Info("Resolved insurance percent: {$asuransiPercent} for bank_tujuan={$input['bank_tujuan']}, product={$input['produk']}, tenor={$tenor}, usia={$umurTahun}");
         $dataMaintenance = (float) ($struct?->data_maintenance ?? 0.0);
         $hasAngsuran = $tenor > 0 && $plafond > 0;
@@ -374,7 +414,17 @@ class KbSimulationExcelService
         }
 
         return [
-            'produk' => (string) $input['produk'],
+            'produk' => $this->buildKodeProduk(
+                (string) ($input['bank_tujuan'] ?? ''),
+                (string) ($input['produk'] ?? ''),
+                (string) ($input['jenis_pensiun'] ?? ''),
+                $input['pendana'] ?? null
+            ),
+            'pendana' => $this->resolveKodePendana(
+                (string) ($input['bank_tujuan'] ?? ''),
+                $input['pendana'] ?? null,
+                (string) ($input['produk'] ?? '')
+            ),
             'jenis_pensiun' => (string) $input['jenis_pensiun'],
             'mutasi' => strtoupper((string) ($input['mutasi'] ?? 'NON MUTASI')),
             'bank_tujuan' => (string) $input['bank_tujuan'],
@@ -419,9 +469,9 @@ class KbSimulationExcelService
         ];
     }
 
-    private function calculateTenorMaxFromProductStruct(string $bank_tujuan,string $produk, string $jenisPensiun, string $tanggalLahir, string $tanggalSimulasi): ?int
+    private function calculateTenorMaxFromProductStruct(string $bank_tujuan,string $produk, string $jenisPensiun, string $tanggalLahir, string $tanggalSimulasi, ?string $pendana = null): ?int
     {
-        $productKeys = $this->resolveProductStructKeys($bank_tujuan, $produk, $jenisPensiun);
+        $productKeys = $this->resolveProductStructKeys($bank_tujuan, $produk, $jenisPensiun, $pendana);
         $struct = $this->firstProductStructForKeys($productKeys);
 
         if ($struct === null) {
@@ -463,9 +513,10 @@ class KbSimulationExcelService
         int $tenor,
         float $sisaGajiSaatPengajuan,
         mixed $ratePercentOverride = null,
-        mixed $adminAngsuranPercentOverride = null
+        mixed $adminAngsuranPercentOverride = null,
+        ?string $pendana = null
     ): ?float {
-        $productKeys = $this->resolveProductStructKeys($bank_tujuan, $produk, $jenisPensiun);
+        $productKeys = $this->resolveProductStructKeys($bank_tujuan, $produk, $jenisPensiun, $pendana);
         $struct = $this->firstProductStructForKeys($productKeys);
 
         if ($struct === null || $tenor <= 0 || $sisaGajiSaatPengajuan <= 0) {
@@ -532,9 +583,9 @@ class KbSimulationExcelService
         return strcasecmp(trim((string) $jenisPensiun), 'Sendiri') === 0;
     }
 
-    public function resolveDbrRatio(string $bankTujuan, string $produk, string $jenisPensiun): float
+    public function resolveDbrRatio(string $bankTujuan, string $produk, string $jenisPensiun, ?string $pendana = null): float
     {
-        $productKeys = $this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun);
+        $productKeys = $this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun, $pendana);
         $struct = $this->firstProductStructForKeys($productKeys);
 
         if ($struct === null) {
@@ -544,59 +595,195 @@ class KbSimulationExcelService
         return $this->normalizePercent((float) ($struct->dbr_percent ?? 0));
     }
 
-    public function resolveProductStruct(string $bankTujuan, string $produk, string $jenisPensiun): ?ProductStruct
+    public function resolveProductStruct(string $bankTujuan, string $produk, string $jenisPensiun, ?string $pendana = null): ?ProductStruct
     {
-        return $this->firstProductStructForKeys($this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun));
+        return $this->firstProductStructForKeys($this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun, $pendana));
     }
 
     /**
      * @return array<int, string>
      */
-    public function productStructKeys(string $bankTujuan, string $produk, string $jenisPensiun): array
+    public function productStructKeys(string $bankTujuan, string $produk, string $jenisPensiun, ?string $pendana = null): array
     {
-        return $this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun);
+        return $this->resolveProductStructKeys($bankTujuan, $produk, $jenisPensiun, $pendana);
+    }
+
+    /**
+     * Uraikan kode/nama produk menjadi komponennya.
+     *
+     * Format yang didukung:
+     *  - [pendana]-[bank tujuan]-[produk]-[jenis pensiun] (mis. AT-MANTAP-Platinum-Sendiri)
+     *  - [bank tujuan]-[produk]-[jenis pensiun] (legacy, mis. MANTAP-Platinum-Sendiri)
+     *  - [produk]-[jenis pensiun] (legacy, mis. Platinum-Sendiri)
+     *  - [produk] saja (mis. Platinum)
+     *
+     * @return array{pendana: string, bank_tujuan: string, produk: string, jenis_pensiun: string}
+     */
+    public function parseKodeProduk(string $produk): array
+    {
+        $segments = array_values(array_filter(
+            array_map('trim', explode('-', trim($produk))),
+            fn ($segment) => $segment !== ''
+        ));
+
+        $count = count($segments);
+
+        if ($count >= 4) {
+            return [
+                'pendana' => strtoupper($segments[0]),
+                'bank_tujuan' => $segments[1],
+                'produk' => $segments[2],
+                'jenis_pensiun' => implode('-', array_slice($segments, 3)),
+            ];
+        }
+
+        if ($count === 3) {
+            return [
+                'pendana' => '',
+                'bank_tujuan' => $segments[0],
+                'produk' => $segments[1],
+                'jenis_pensiun' => $segments[2],
+            ];
+        }
+
+        if ($count === 2) {
+            return [
+                'pendana' => '',
+                'bank_tujuan' => '',
+                'produk' => $segments[0],
+                'jenis_pensiun' => $segments[1],
+            ];
+        }
+
+        return [
+            'pendana' => '',
+            'bank_tujuan' => '',
+            'produk' => $segments[0] ?? '',
+            'jenis_pensiun' => '',
+        ];
+    }
+
+    /**
+     * Alias pendana untuk bank tujuan. Pendana eksplisit (input/kode produk)
+     * selalu menang; bila kosong, diturunkan dari bank tujuan:
+     * KB -> CKB, MANTAP/BRI -> AT (Arthatama).
+     */
+    public function resolveKodePendana(string $bankTujuan, ?string $pendana = null, ?string $produk = null): string
+    {
+        $alias = strtoupper(trim((string) $pendana));
+        if ($alias !== '') {
+            return $alias;
+        }
+
+        $parsed = $this->parseKodeProduk((string) ($produk ?? ''));
+        if ($parsed['pendana'] !== '') {
+            return $parsed['pendana'];
+        }
+
+        $bank = $this->normalizeBankKey(trim($bankTujuan) !== '' ? $bankTujuan : $parsed['bank_tujuan']);
+
+        return match ($bank) {
+            'KB' => 'CKB',
+            'MANTAP', 'BRI' => 'AT',
+            default => '',
+        };
+    }
+
+    /**
+     * Susun kode produk lengkap: [pendana]-[bank tujuan]-[produk]-[jenis pensiun].
+     * Bila pendana tidak diketahui, awalan pendana dihilangkan.
+     */
+    public function buildKodeProduk(string $bankTujuan, string $produk, string $jenisPensiun, ?string $pendana = null): string
+    {
+        $parsed = $this->parseKodeProduk($produk);
+        $bank = trim($bankTujuan) !== '' ? trim($bankTujuan) : $parsed['bank_tujuan'];
+        $product = $parsed['produk'] !== '' ? $parsed['produk'] : trim($produk);
+        $jenis = trim($jenisPensiun) !== '' ? trim($jenisPensiun) : $parsed['jenis_pensiun'];
+
+        $pieces = [
+            $this->resolveKodePendana($bank, $pendana, $produk),
+            $bank,
+            $product,
+            $jenis,
+        ];
+
+        return implode('-', array_filter($pieces, fn ($piece) => trim((string) $piece) !== ''));
+    }
+
+    private function normalizeBankKey(string $bankTujuan): string
+    {
+        $bank = strtoupper(trim($bankTujuan));
+
+        while (preg_match('/^(BANK|PT)\s+/', $bank, $matches) === 1) {
+            $bank = trim(substr($bank, strlen($matches[0])));
+        }
+
+        return $bank;
     }
 
     public function resolveEffectiveProduct(string $bankTujuan, string $produk): string
     {
-        $bank = strtoupper(trim($bankTujuan));
-        $product = trim($produk);
+        $parsed = $this->parseKodeProduk($produk);
+        $bank = trim($bankTujuan) !== '' ? trim($bankTujuan) : $parsed['bank_tujuan'];
+        $product = $parsed['produk'] !== '' ? $parsed['produk'] : trim($produk);
 
-        if ($bank === 'BRI' && strcasecmp($product, 'Regular') === 0) {
-            return 'Platinum';
+        if ($this->normalizeBankKey($bank) === 'BRI' && strcasecmp($product, 'Regular') === 0) {
+            $product = $product === strtoupper($product) ? 'PLATINUM' : 'Platinum';
         }
 
-        return $product;
-    }
-
-    private function resolveProductStructKeys(string $bankTujuan, string $produk, string $jenisPensiun): array
-    {
-        $candidates = [];
         $pieces = [
-            trim((string) $bankTujuan),
-            trim((string) $produk),
-            trim((string) $jenisPensiun),
+            $parsed['pendana'],
+            $parsed['bank_tujuan'],
+            $product,
+            $parsed['jenis_pensiun'],
         ];
 
-        $prefixedKey = trim(implode('-', array_filter($pieces, fn ($piece) => $piece !== '')));
+        return implode('-', array_filter($pieces, fn ($piece) => trim((string) $piece) !== ''));
+    }
+
+    private function resolveProductStructKeys(string $bankTujuan, string $produk, string $jenisPensiun, ?string $pendana = null): array
+    {
+        $parsed = $this->parseKodeProduk($produk);
+        $bank = trim($bankTujuan) !== '' ? trim($bankTujuan) : $parsed['bank_tujuan'];
+        $product = $parsed['produk'] !== '' ? $parsed['produk'] : trim($produk);
+        $jenis = trim($jenisPensiun) !== '' ? trim($jenisPensiun) : $parsed['jenis_pensiun'];
+
+        $candidates = [];
+
+        // Kode berpendana diprioritaskan, mis. AT-MANTAP-Platinum-Sendiri.
+        $pendanaKey = implode('-', array_filter([
+            $this->resolveKodePendana($bank, $pendana, $produk),
+            $bank,
+            $product,
+            $jenis,
+        ], fn ($piece) => trim((string) $piece) !== ''));
+        if ($pendanaKey !== '') {
+            $candidates[] = $pendanaKey;
+        }
+
+        // Kode apa adanya dari input (termasuk format legacy/BPRKS lama),
+        // hanya bila input memang berupa kode gabungan, bukan nama produk dasar.
+        $verbatim = trim($produk);
+        if ($verbatim !== '' && $verbatim !== $product) {
+            $candidates[] = $verbatim;
+        }
+
+        // Fallback legacy: [bank]-[produk]-[jenis], [produk]-[jenis], [produk].
+        $prefixedKey = implode('-', array_filter([$bank, $product, $jenis], fn ($piece) => trim((string) $piece) !== ''));
         if ($prefixedKey !== '') {
             $candidates[] = $prefixedKey;
         }
 
-        $plainKey = trim(implode('-', array_filter([
-            trim((string) $produk),
-            trim((string) $jenisPensiun),
-        ], fn ($piece) => $piece !== '')));
-        if ($plainKey !== '' && !in_array($plainKey, $candidates, true)) {
+        $plainKey = implode('-', array_filter([$product, $jenis], fn ($piece) => trim((string) $piece) !== ''));
+        if ($plainKey !== '') {
             $candidates[] = $plainKey;
         }
 
-        $productOnly = trim((string) $produk);
-        if ($productOnly !== '' && !in_array($productOnly, $candidates, true)) {
-            $candidates[] = $productOnly;
+        if ($product !== '') {
+            $candidates[] = $product;
         }
 
-        return array_values(array_unique($candidates));
+        return array_values(array_unique(array_filter($candidates, fn ($candidate) => $candidate !== '')));
     }
 
     private function firstProductStructForKeys(array $productKeys): ?ProductStruct
@@ -614,21 +801,31 @@ class KbSimulationExcelService
                 continue;
             }
 
-            $product = $keyParts[0] ?? null;
-            $jenis = $keyParts[1] ?? null;
-            if ($product === null || $product === '') {
-                continue;
+            // Pasangan ([produk], [jenis]) dari awal kunci (legacy) dan dari
+            // dua segmen terakhir (kode berpendana: AT-MANTAP-Platinum-Sendiri).
+            $pairs = [[$keyParts[0] ?? null, $keyParts[1] ?? null]];
+            if (count($keyParts) >= 3) {
+                $pairs[] = [
+                    $keyParts[count($keyParts) - 2],
+                    $keyParts[count($keyParts) - 1],
+                ];
             }
 
-            $fallback = ProductStruct::query()
-                ->where(function ($query) use ($product, $jenis) {
-                    $query->where('produk', $product)
-                        ->orWhere('produk', $product . ($jenis !== null && $jenis !== '' ? '-' . $jenis : ''));
-                })
-                ->first();
+            foreach ($pairs as [$product, $jenis]) {
+                if ($product === null || $product === '') {
+                    continue;
+                }
 
-            if ($fallback !== null) {
-                return $fallback;
+                $fallback = ProductStruct::query()
+                    ->where(function ($query) use ($product, $jenis) {
+                        $query->where('produk', $product)
+                            ->orWhere('produk', $product . ($jenis !== null && $jenis !== '' ? '-' . $jenis : ''));
+                    })
+                    ->first();
+
+                if ($fallback !== null) {
+                    return $fallback;
+                }
             }
         }
 

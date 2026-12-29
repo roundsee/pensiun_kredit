@@ -461,9 +461,20 @@ function kbGoalSeeker() {
         },
 
         updateRateDefaults() {
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            if (this.form.produk && this.productStructs && this.productStructs[productKey]) {
-                const struct = this.productStructs[productKey];
+            // Kode produk kini berawalan pendana: KB -> CKB, MANTAP/BRI -> AT.
+            const bankKey = String(this.form.bank_tujuan || '').trim().toUpperCase().replace(/^(BANK|PT)\s+/, '');
+            const kodePendana = bankKey === 'KB' ? 'CKB' : (bankKey === 'MANTAP' || bankKey === 'BRI' ? 'AT' : '');
+            const candidateKeys = [
+                [kodePendana, this.form.bank_tujuan, this.form.produk, this.form.jenis_pensiun].filter((item) => String(item || '').trim() !== '').join('-'),
+                `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`,
+                `${this.form.produk}-${this.form.jenis_pensiun}`,
+                String(this.form.produk || ''),
+            ];
+            const matchedKey = candidateKeys
+                .map((key) => Object.keys(this.productStructs || {}).find((item) => item.toUpperCase() === String(key).toUpperCase()))
+                .find((item) => item !== undefined);
+            if (this.form.produk && this.productStructs && matchedKey) {
+                const struct = this.productStructs[matchedKey];
 
                 if ((this.form.rate_percent_override === null || this.form.rate_percent_override === '' || typeof this.form.rate_percent_override === 'undefined') && struct.rate_percent !== undefined) {
                     this.form.rate_percent_override = Math.round(Number(struct.rate_percent * 100));

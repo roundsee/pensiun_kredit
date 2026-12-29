@@ -78,9 +78,11 @@ class KbSimulationController extends Controller
         if ($editId !== null && $editId !== '') {
             $record = DataSimulasi::query()->find($editId);
             if ($record) {
+                $parsedProduk = $this->kbSimulationExcelService->parseKodeProduk((string) $record->produk);
                 $initialData = [
                     'id' => $record->id,
-                    'produk' => $record->produk,
+                    'produk' => $parsedProduk['produk'] !== '' ? $parsedProduk['produk'] : $record->produk,
+                    'pendana' => $parsedProduk['pendana'] !== '' ? $parsedProduk['pendana'] : $this->kbSimulationExcelService->resolveKodePendana((string) $record->bank_tujuan, null, (string) $record->produk),
                     'jenis_pensiun' => $record->jenis_pensiun,
                     'mutasi' => $record->mutasi,
                     'bank_tujuan' => $record->bank_tujuan,
@@ -170,9 +172,11 @@ class KbSimulationController extends Controller
         if ($editId !== null && $editId !== '') {
             $record = DataSimulasi::query()->find($editId);
             if ($record) {
+                $parsedProduk = $this->kbSimulationExcelService->parseKodeProduk((string) $record->produk);
                 $initialData = [
                     'id' => $record->id,
-                    'produk' => $record->produk,
+                    'produk' => $parsedProduk['produk'] !== '' ? $parsedProduk['produk'] : $record->produk,
+                    'pendana' => $parsedProduk['pendana'] !== '' ? $parsedProduk['pendana'] : $this->kbSimulationExcelService->resolveKodePendana((string) $record->bank_tujuan, null, (string) $record->produk),
                     'jenis_pensiun' => $record->jenis_pensiun,
                     'mutasi' => $record->mutasi,
                     'bank_tujuan' => $record->bank_tujuan,
@@ -394,11 +398,12 @@ class KbSimulationController extends Controller
             ], 422);
         }
 
-        $productKeys = array_values(array_unique([
-            trim((string) ($baseInput['bank_tujuan'] ?? '') . '-' . (string) ($baseInput['produk'] ?? '') . '-' . (string) ($baseInput['jenis_pensiun'] ?? '')),
-            trim((string) ($baseInput['produk'] ?? '') . '-' . (string) ($baseInput['jenis_pensiun'] ?? '')),
-            trim((string) ($baseInput['produk'] ?? '')),
-        ]));
+        $productKeys = $this->kbSimulationExcelService->productStructKeys(
+            (string) ($baseInput['bank_tujuan'] ?? ''),
+            (string) ($baseInput['produk'] ?? ''),
+            (string) ($baseInput['jenis_pensiun'] ?? ''),
+            $baseInput['pendana'] ?? null
+        );
 
         $struct = null;
         foreach ($productKeys as $productKey) {
@@ -1226,11 +1231,12 @@ public function downloadPdfSImulasi(Request $request)
 
     private function buildLimitChecks(array $input, array $result): array
     {
-        $productKeys = array_values(array_unique([
-            trim((string) ($input['bank_tujuan'] ?? '') . '-' . (string) ($input['produk'] ?? '') . '-' . (string) ($input['jenis_pensiun'] ?? '')),
-            trim((string) ($input['produk'] ?? '') . '-' . (string) ($input['jenis_pensiun'] ?? '')),
-            trim((string) ($input['produk'] ?? '')),
-        ]));
+        $productKeys = $this->kbSimulationExcelService->productStructKeys(
+            (string) ($input['bank_tujuan'] ?? ''),
+            (string) ($input['produk'] ?? ''),
+            (string) ($input['jenis_pensiun'] ?? ''),
+            $input['pendana'] ?? null
+        );
 
         $struct = null;
         foreach ($productKeys as $productKey) {
@@ -1294,7 +1300,8 @@ public function downloadPdfSImulasi(Request $request)
             $dbrRatio = $this->kbSimulationExcelService->resolveDbrRatio(
                 (string) ($input['bank_tujuan'] ?? ''),
                 (string) ($input['produk'] ?? ''),
-                (string) ($input['jenis_pensiun'] ?? '')
+                (string) ($input['jenis_pensiun'] ?? ''),
+                $input['pendana'] ?? null
             );
             $angsuranMax = $dbrRatio > 0
                 ? max(0.0, $sisaGajiSaatPengajuan * $dbrRatio)
@@ -1410,6 +1417,7 @@ public function downloadPdfSImulasi(Request $request)
             'mutasi' => ['nullable', 'string', 'in:Mutasi,Non Mutasi'],
             'bank_asal' => ['nullable', 'string', 'max:255'],
             'bank_tujuan' => ['nullable', 'string', 'max:255'],
+            'pendana' => ['nullable', 'string', 'max:20'],
             'keterangan' => ['nullable', 'string', 'max:500'],
             'nama_debitur' => ['nullable', 'string', 'max:255'],
             'tanggal_simulasi' => ['required', 'date'],
@@ -1476,6 +1484,7 @@ public function downloadPdfSImulasi(Request $request)
            'mutasi' => ['nullable', 'string', 'in:Mutasi,Non Mutasi,MUTASI,NON MUTASI,mutasi,non mutasi'],
             'bank_asal' => ['nullable', 'string', 'max:255'],
             'bank_tujuan' => ['nullable', 'string', 'max:255'],
+            'pendana' => ['nullable', 'string', 'max:20'],
             'keterangan' => ['nullable', 'string', 'max:500'],
             'nama_debitur' => ['nullable', 'string', 'max:255'],
             'tanggal_simulasi' => ['required', 'date'],
@@ -1537,6 +1546,7 @@ public function downloadPdfSImulasi(Request $request)
             'mutasi' => ['nullable', 'string', 'in:Mutasi,Non Mutasi,MUTASI,NON MUTASI,mutasi,non mutasi'],
             'bank_asal' => ['nullable', 'string', 'max:255'],
             'bank_tujuan' => ['required', 'string', 'max:255'],
+            'pendana' => ['nullable', 'string', 'max:20'],
             'tanggal_simulasi' => ['required', 'date'],
             'tanggal_lahir' => ['required', 'date'],
             'instansi' => ['nullable', 'string', 'max:100'],

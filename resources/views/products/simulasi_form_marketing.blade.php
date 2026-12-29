@@ -466,14 +466,25 @@ function kbSimulasiForm() {
         },
 
         getProductStruct() {
+            if (!this.productStructs) return null;
+
+            // Kode produk kini berawalan pendana: KB -> CKB, MANTAP/BRI -> AT.
+            // Form marketing tidak memilih pendana; backend menurunkan kode yang sama dari bank tujuan.
+            const bankKey = String(this.form.bank_tujuan || '').trim().toUpperCase().replace(/^(BANK|PT)\s+/, '');
+            const kodePendana = bankKey === 'KB' ? 'CKB' : (bankKey === 'MANTAP' || bankKey === 'BRI' ? 'AT' : '');
             const keys = [
+                [kodePendana, this.form.bank_tujuan, this.form.produk, this.form.jenis_pensiun].filter((item) => String(item || '').trim() !== '').join('-'),
                 `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`,
                 `${this.form.produk}-${this.form.jenis_pensiun}`,
                 String(this.form.produk || ''),
             ];
             for (const key of keys) {
-                const struct = this.productStructs && this.productStructs[key];
-                if (struct) return struct;
+                if (!key) continue;
+                if (this.productStructs[key]) return this.productStructs[key];
+
+                const matchedKey = Object.keys(this.productStructs)
+                    .find((item) => item.toUpperCase() === String(key).toUpperCase());
+                if (matchedKey) return this.productStructs[matchedKey];
             }
             return null;
         },
@@ -789,8 +800,7 @@ function kbSimulasiForm() {
                 return;
             }
 
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            const struct = this.productStructs[productKey] || null;
+            const struct = this.getProductStruct();
             if (!struct || !struct.tenor_max || !struct.usia_max) {
                 this.tenorMaxText = '-';
                 this.realtimeTenorMaxValue = 0;
@@ -823,8 +833,7 @@ function kbSimulasiForm() {
         },
 
         recalculateRealtimePlafondMax() {
-            const productKey = `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
-            const struct = this.productStructs[productKey] || null;
+            const struct = this.getProductStruct();
             if (!struct) {
                 this.plafondMaxText = '-';
                 return;

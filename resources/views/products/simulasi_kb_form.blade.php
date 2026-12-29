@@ -416,30 +416,98 @@ function kbSimulasiForm() {
                 this.form.blokir_angsuran = String(initialData.blokir_angsuran);
             }
 
-            // Pendana berasal dari master tabel pendana (alias). Tidak ada mode khusus BPRKS.
+            // Kode produk tersimpan berformat [pendana]-[bank]-[produk]-[jenis];
+            // uraikan agar pilihan Produk/Pendana di form tetap cocok dengan opsi.
+            const parsedProduk = this.parseKodeProduk(this.form.produk);
+            if (parsedProduk.produk) {
+                this.form.produk = parsedProduk.produk;
+            }
+            if (!this.form.pendana && parsedProduk.pendana) {
+                this.form.pendana = parsedProduk.pendana;
+            }
+            if (!this.form.bank_tujuan && parsedProduk.bank_tujuan) {
+                this.form.bank_tujuan = parsedProduk.bank_tujuan;
+            }
+        },
+
+        normalizeBankKey(value) {
+            return String(value || '')
+                .trim()
+                .toUpperCase()
+                .replace(/^(BANK|PT)\s+/, '');
+        },
+
+        parseKodeProduk(value) {
+            const segments = String(value || '')
+                .split('-')
+                .map((item) => item.trim())
+                .filter((item) => item !== '');
+
+            if (segments.length >= 4) {
+                return {
+                    pendana: segments[0].toUpperCase(),
+                    bank_tujuan: segments[1],
+                    produk: segments[2],
+                    jenis_pensiun: segments.slice(3).join('-'),
+                };
+            }
+            if (segments.length === 3) {
+                return { pendana: '', bank_tujuan: segments[0], produk: segments[1], jenis_pensiun: segments[2] };
+            }
+            if (segments.length === 2) {
+                return { pendana: '', bank_tujuan: '', produk: segments[0], jenis_pensiun: segments[1] };
+            }
+            return { pendana: '', bank_tujuan: '', produk: segments[0] || '', jenis_pensiun: '' };
+        },
+
+        resolveKodePendana() {
+            const current = String(this.form.pendana || '').trim().toUpperCase();
+            if (current) return current;
+
+            const bank = this.normalizeBankKey(this.form.bank_tujuan);
+            if (bank === 'KB') return 'CKB';
+            if (bank === 'MANTAP' || bank === 'BRI') return 'AT';
+            return '';
         },
 
         getSubmitProduk() {
-            return this.form.produk;
+            return [
+                this.resolveKodePendana(),
+                String(this.form.bank_tujuan || '').trim(),
+                String(this.form.produk || '').trim(),
+                String(this.form.jenis_pensiun || '').trim(),
+            ].filter((item) => item !== '').join('-');
         },
 
         getProductKey() {
-            return `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`;
+            return this.getSubmitProduk();
         },
 
         getStruct() {
             if (!this.productStructs) return null;
-            const key = this.getProductKey();
-            if (!key) return null;
-            if (this.productStructs[key]) return this.productStructs[key];
 
-            const matchedKey = Object.keys(this.productStructs).find((item) => item.toUpperCase() === key.toUpperCase());
-            return matchedKey ? this.productStructs[matchedKey] : null;
+            const keys = [
+                this.getProductKey(),
+                `${this.form.bank_tujuan}-${this.form.produk}-${this.form.jenis_pensiun}`,
+                `${this.form.produk}-${this.form.jenis_pensiun}`,
+                String(this.form.produk || ''),
+            ];
+
+            for (const key of keys) {
+                if (!key) continue;
+                if (this.productStructs[key]) return this.productStructs[key];
+
+                const matchedKey = Object.keys(this.productStructs)
+                    .find((item) => item.toUpperCase() === String(key).toUpperCase());
+                if (matchedKey) return this.productStructs[matchedKey];
+            }
+
+            return null;
         },
 
         applyPendanaRules() {
-            const bankTujuan = String(this.form.bank_tujuan || '').trim().toUpperCase();
-            const allowed = this.getPendanaOptionsForBank(bankTujuan);
+            const bankTujuan = this.normalizeBankKey(this.form.bank_tujuan);
+            const allowed = this.getPendanaOptionsForBank(this.form.bank_tujuan);
             const current = String(this.form.pendana || '').trim().toUpperCase();
 
             if (bankTujuan === 'KB') {
@@ -452,11 +520,18 @@ function kbSimulasiForm() {
             if (current && !allowed.includes(current)) {
                 this.form.pendana = '';
             }
+
+            // Pendana yang sudah jalan untuk MANTAP/BRI adalah Arthatama (AT).
+            if ((bankTujuan === 'MANTAP' || bankTujuan === 'BRI')
+                && !String(this.form.pendana || '').trim()
+                && allowed.includes('AT')) {
+                this.form.pendana = 'AT';
+            }
         },
 
         getPendanaOptionsForBank(bankTujuan) {
             const all = Array.isArray(this.pendanaOptions) ? this.pendanaOptions : [];
-            const bank = String(bankTujuan || '').trim().toUpperCase();
+            const bank = this.normalizeBankKey(bankTujuan);
 
             if (bank === 'KB') {
                 return all.filter((item) => String(item).trim().toUpperCase() === 'CKB');
@@ -678,8 +753,6 @@ function kbSimulasiForm() {
         },
 
         applyAutoProdukByAge() {
-            if (this.isBprks()) return;
-
             const produkOptions = Array.isArray(this.options.produk) ? this.options.produk : [];
             if (produkOptions.length === 0) return;
 
@@ -1140,6 +1213,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
                     },
                     body: JSON.stringify({
                         produk: this.getSubmitProduk(),
+                        pendana: this.resolveKodePendana(),
                         jenis_pensiun: this.form.jenis_pensiun,
                         bank_asal: this.form.bank_asal,
                         bank_tujuan: this.form.bank_tujuan,
@@ -1274,6 +1348,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
                 ? this.form.tata_laksana_plus_percent_override
                 : '',
             produk: this.getSubmitProduk(),
+            pendana: this.resolveKodePendana(),
             nama_debitur: this.form.nama_debitur,
             extra_premi: this.form.extra_premi || this.hasil.extra_premi || 0,
             nomor_pensiun: this.form.nomor_pensiun,

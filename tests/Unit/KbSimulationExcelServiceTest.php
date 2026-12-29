@@ -947,7 +947,125 @@ class KbSimulationExcelServiceTest extends TestCase
 
         $keys = $method->invoke($service, 'KB', 'Platinum', 'Sendiri');
 
-        $this->assertSame(['KB-Platinum-Sendiri', 'Platinum-Sendiri', 'Platinum'], $keys);
+        // Kode berpendana diprioritaskan; kunci legacy/plain tetap jadi fallback.
+        $this->assertSame(['CKB-KB-Platinum-Sendiri', 'KB-Platinum-Sendiri', 'Platinum-Sendiri', 'Platinum'], $keys);
+    }
+
+    public function test_it_builds_product_code_with_pendana_prefix(): void
+    {
+        $service = new KbSimulationExcelService();
+
+        $this->assertSame('CKB-KB-Platinum-Sendiri', $service->buildKodeProduk('KB', 'Platinum', 'Sendiri'));
+        $this->assertSame('CKB-KB-Regular-Sendiri', $service->buildKodeProduk('KB', 'Regular', 'Sendiri'));
+        $this->assertSame('AT-MANTAP-Platinum-Sendiri', $service->buildKodeProduk('MANTAP', 'Platinum', 'Sendiri'));
+        $this->assertSame('AT-MANTAP-Regular-Sendiri', $service->buildKodeProduk('MANTAP', 'Regular', 'Sendiri'));
+        $this->assertSame('AT-BRI-Platinum-Janda', $service->buildKodeProduk('BRI', 'Platinum', 'Janda'));
+        $this->assertSame('KS-MANTAP-Platinum-Sendiri', $service->buildKodeProduk('MANTAP', 'Platinum', 'Sendiri', 'KS'));
+        $this->assertSame('CKB-KB-Platinum-Sendiri', $service->buildKodeProduk('KB', 'CKB-KB-Platinum-Sendiri', 'Sendiri'));
+
+        $this->assertSame('CKB', $service->resolveKodePendana('KB'));
+        $this->assertSame('AT', $service->resolveKodePendana('MANTAP'));
+        $this->assertSame('AT', $service->resolveKodePendana('BRI'));
+        $this->assertSame('', $service->resolveKodePendana('BANK BUKOPIN'));
+
+        $this->assertSame(
+            ['pendana' => 'AT', 'bank_tujuan' => 'MANTAP', 'produk' => 'PLATINUM', 'jenis_pensiun' => 'SENDIRI'],
+            $service->parseKodeProduk('AT-MANTAP-PLATINUM-SENDIRI')
+        );
+    }
+
+    public function test_calculate_uses_pendana_prefixed_product_struct_before_legacy_key(): void
+    {
+        $structData = [
+            'kantor_bayar' => 'MANTAP',
+            'plafond_min' => 1000000,
+            'plafond_max' => 300000000,
+            'rate_percent' => 0.16,
+            'provisi_percent' => 0.01,
+            'usia_masuk_min' => 55,
+            'usia_max' => 80,
+            'admin_percent' => 0.05,
+            'blokir_angsuran' => 1,
+            'taspen' => 850000,
+            'tata_laksana' => 1750000,
+            'tata_laksana_plus_percent' => 0.01,
+            'admin_angsuran_percent' => 0.10,
+            'dbr_percent' => 0.90,
+            'asabri' => 350000,
+            'usia_masuk_max' => 80,
+            'sort_order' => 1,
+        ];
+
+        ProductStruct::query()->create($structData + [
+            'produk' => 'MANTAP-Platinum-Janda',
+            'tenor_max' => 48,
+        ]);
+        ProductStruct::query()->create($structData + [
+            'produk' => 'AT-MANTAP-Platinum-Janda',
+            'tenor_max' => 96,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $result = $service->calculate([
+            'produk' => 'Platinum',
+            'jenis_pensiun' => 'Janda',
+            'bank_tujuan' => 'MANTAP',
+            'tanggal_simulasi' => '2026-09-08',
+            'tanggal_lahir' => '1990-01-01',
+            'gaji_pensiun' => 5000000,
+            'angsuran_lainnya' => 0,
+            'tenor' => 120,
+            'plafond' => 100000000,
+        ]);
+
+        // Struct berawalan AT menang atas kunci legacy MANTAP-... (tenor_max 96, bukan 48).
+        $this->assertSame(96, (int) $result['tenor_max']);
+        $this->assertSame(96, (int) $result['tenor']);
+        $this->assertSame('AT-MANTAP-Platinum-Janda', $result['produk']);
+        $this->assertSame('AT', $result['pendana']);
+    }
+
+    public function test_calculate_accepts_full_pendana_product_code(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'plafond_min' => 1000000,
+            'plafond_max' => 300000000,
+            'tenor_max' => 60,
+            'rate_percent' => 0.14,
+            'provisi_percent' => 0.01,
+            'usia_masuk_min' => 55,
+            'usia_max' => 80,
+            'admin_percent' => 0.05,
+            'blokir_angsuran' => 1,
+            'taspen' => 850000,
+            'tata_laksana' => 1750000,
+            'tata_laksana_plus_percent' => 0.01,
+            'admin_angsuran_percent' => 0.10,
+            'dbr_percent' => 0.90,
+            'asabri' => 350000,
+            'usia_masuk_max' => 80,
+            'sort_order' => 1,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $result = $service->calculate([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'jenis_pensiun' => 'Sendiri',
+            'bank_tujuan' => 'KB',
+            'tanggal_simulasi' => '2026-09-08',
+            'tanggal_lahir' => '1970-01-01',
+            'gaji_pensiun' => 5000000,
+            'angsuran_lainnya' => 0,
+            'tenor' => 120,
+            'plafond' => 100000000,
+        ]);
+
+        $this->assertSame('CKB-KB-Platinum-Sendiri', $result['produk']);
+        $this->assertSame('CKB', $result['pendana']);
+        $this->assertSame(60, (int) $result['tenor_max']);
+        $this->assertSame(60, (int) $result['tenor']);
     }
 
     public function test_sendiri_plafond_max_limits_total_angsuran_to_dbr(): void

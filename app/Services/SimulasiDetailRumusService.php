@@ -302,7 +302,8 @@ class SimulasiDetailRumusService
             $keys = $this->simulationService->productStructKeys(
                 (string) ($data['bank_tujuan'] ?? ''),
                 (string) ($data['produk'] ?? ''),
-                (string) ($data['jenis_pensiun'] ?? '')
+                (string) ($data['jenis_pensiun'] ?? ''),
+                isset($data['pendana']) ? (string) $data['pendana'] : null
             );
             $resolved = $this->productStructLogService->resolveAt($keys, $at);
             $snapshot = $resolved['data'];
@@ -491,7 +492,7 @@ class SimulasiDetailRumusService
         $cacheKey = strtolower($bankTujuan.'|'.$produk.'|'.$jenisPensiun);
 
         if (! array_key_exists($cacheKey, $this->structCache)) {
-            $this->structCache[$cacheKey] = $this->simulationService->resolveProductStruct($bankTujuan, $produk, $jenisPensiun);
+            $this->structCache[$cacheKey] = $this->simulationService->resolveProductStruct($bankTujuan, $produk, $jenisPensiun, isset($data['pendana']) ? (string) $data['pendana'] : null);
         }
 
         return $this->structCache[$cacheKey];
