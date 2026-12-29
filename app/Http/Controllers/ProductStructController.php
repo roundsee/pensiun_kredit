@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pendana;
 use App\Models\ProductStruct;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,7 +28,12 @@ class ProductStructController extends Controller
             $copiedProductStruct = ProductStruct::query()->find($copyId);
         }
 
-        return view('products.product_struct_create', compact('copiedProductStruct'));
+        $pendanaOptions = $this->withCurrentPendanaOption(
+            $this->pendanaOptions(),
+            $copiedProductStruct?->pendana
+        );
+
+        return view('products.product_struct_create', compact('copiedProductStruct', 'pendanaOptions'));
     }
 
     public function store(Request $request)
@@ -35,6 +41,7 @@ class ProductStructController extends Controller
         $validated = $request->validate([
             'produk' => ['required', 'string', 'max:100', 'unique:product_struct,produk'],
             'kantor_bayar' => ['nullable', 'string', 'max:255'],
+            'pendana' => ['nullable', 'string', 'max:20'],
             'plafond_min' => ['nullable', 'numeric'],
             'plafond_max' => ['nullable', 'numeric'],
             'tenor_max' => ['nullable', 'integer'],
@@ -57,7 +64,7 @@ class ProductStructController extends Controller
             'sort_order' => ['nullable', 'integer'],
         ]);
 
-        $validated = $this->normalizePercentFields($validated);
+        $validated = $this->normalizePendanaField($this->normalizePercentFields($validated));
 
         ProductStruct::create($validated);
 
@@ -66,7 +73,12 @@ class ProductStructController extends Controller
 
     public function edit(ProductStruct $productStruct)
     {
-        return view('products.product_struct_edit', compact('productStruct'));
+        $pendanaOptions = $this->withCurrentPendanaOption(
+            $this->pendanaOptions(),
+            $productStruct->pendana
+        );
+
+        return view('products.product_struct_edit', compact('productStruct', 'pendanaOptions'));
     }
 
     public function update(Request $request, ProductStruct $productStruct)
@@ -74,6 +86,7 @@ class ProductStructController extends Controller
         $validated = $request->validate([
             'produk' => ['required', 'string', 'max:100', Rule::unique('product_struct', 'produk')->ignore($productStruct->id)],
             'kantor_bayar' => ['nullable', 'string', 'max:255'],
+            'pendana' => ['nullable', 'string', 'max:20'],
             'plafond_min' => ['nullable', 'numeric'],
             'plafond_max' => ['nullable', 'numeric'],
             'tenor_max' => ['nullable', 'integer'],
@@ -96,7 +109,7 @@ class ProductStructController extends Controller
             'sort_order' => ['nullable', 'integer'],
         ]);
 
-        $validated = $this->normalizePercentFields($validated);
+        $validated = $this->normalizePendanaField($this->normalizePercentFields($validated));
 
         $productStruct->update($validated);
 
@@ -108,6 +121,76 @@ class ProductStructController extends Controller
         $productStruct->delete();
 
         return redirect()->route('pam.index')->with('success', 'Data PAM berhasil dihapus.');
+    }
+
+    /**
+     * Opsi pendana (alias) untuk dropdown RAC, dari master tabel pendana.
+     * Bila master kosong/belum ada, pakai alias bawaan yang sudah berjalan.
+     *
+     * @return array<int, string>
+     */
+    private function pendanaOptions(): array
+    {
+        try {
+            $options = Pendana::query()
+                ->orderBy('id')
+                ->pluck('alias_pendana')
+                ->map(fn ($value) => trim((string) $value))
+                ->filter()
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            $options = [];
+        }
+
+        return $options !== [] ? $options : ['AT', 'KS', 'FB', 'CKB', 'CMT'];
+    }
+
+    /**
+     * Pastikan nilai pendana saat ini tetap muncul di dropdown walau
+     * aliasnya tidak ada di master (mis. data lama).
+     *
+     * @param  array<int, string>  $options
+     * @return array<int, string>
+     */
+    private function withCurrentPendanaOption(array $options, mixed $current): array
+    {
+        $current = strtoupper(trim((string) ($current ?? '')));
+        if ($current === '') {
+            return $options;
+        }
+
+        $exists = false;
+        foreach ($options as $option) {
+            if (strtoupper(trim((string) $option)) === $current) {
+                $exists = true;
+                break;
+            }
+        }
+
+        if (! $exists) {
+            array_unshift($options, $current);
+        }
+
+        return $options;
+    }
+
+    /**
+     * Pendana disimpan sebagai alias kode (mis. AT, CKB) huruf besar.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function normalizePendanaField(array $validated): array
+    {
+        if (! array_key_exists('pendana', $validated)) {
+            return $validated;
+        }
+
+        $pendana = strtoupper(trim((string) ($validated['pendana'] ?? '')));
+        $validated['pendana'] = $pendana !== '' ? $pendana : null;
+
+        return $validated;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\ProductStruct;
+use App\Services\KbSimulationExcelService;
 use App\Services\ProductStructLogService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -74,8 +75,11 @@ class ImportKbProductStructCommand extends Command
                     continue;
                 }
 
+                $kodePendana = app(KbSimulationExcelService::class)->resolveKodePendana('', null, $produk);
+
                 DB::table('product_struct')->insert([
                     'produk' => $produk,
+                    'pendana' => $kodePendana !== '' ? $kodePendana : null,
                     'plafond_min' => $this->toNumber($row[1] ?? null),
                     'plafond_max' => $this->toNumber($row[2] ?? null),
                     'tenor_max' => $this->toInt($row[3] ?? null),

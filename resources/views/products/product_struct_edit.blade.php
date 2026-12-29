@@ -22,9 +22,18 @@
                 <label class="form-label">Produk</label>
                 <input type="text" name="produk" class="form-control" value="{{ old('produk', $productStruct->produk) }}" required>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-3">
                 <label class="form-label">Kantor Bayar</label>
                 <input type="text" name="kantor_bayar" class="form-control" value="{{ old('kantor_bayar', $productStruct->kantor_bayar) }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Pendana</label>
+                <select name="pendana" class="form-control">
+                    <option value="">- Pilih Pendana -</option>
+                    @foreach(($pendanaOptions ?? []) as $aliasPendana)
+                        <option value="{{ $aliasPendana }}" {{ old('pendana', $productStruct->pendana) === $aliasPendana ? 'selected' : '' }}>{{ $aliasPendana }}</option>
+                    @endforeach
+                </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Plafond Min</label>

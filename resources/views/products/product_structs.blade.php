@@ -71,6 +71,7 @@
                 <tr>
                     <th>Produk</th>
                     <th>Kantor Bayar</th>
+                    <th>Pendana</th>
                     <th>Plafond Min</th>
                     <th>Plafond Max</th>
                     <th>Tenor Max</th>
@@ -108,6 +109,7 @@
                     <tr>
                         <td>{{ $item->produk }}</td>
                         <td>{{ $item->kantor_bayar }}</td>
+                        <td>{{ $item->pendana }}</td>
                         <td>{{ $item->plafond_min }}</td>
                         <td>{{ $item->plafond_max }}</td>
                         <td>{{ $item->tenor_max }}</td>
@@ -141,7 +143,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="22" class="text-center">Belum ada data RAC.</td>
+                        <td colspan="23" class="text-center">Belum ada data RAC.</td>
                     </tr>
                 @endforelse
             </tbody>

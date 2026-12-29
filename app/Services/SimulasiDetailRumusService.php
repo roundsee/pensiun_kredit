@@ -353,6 +353,7 @@ class SimulasiDetailRumusService
         return [
             'produk' => 'Produk',
             'kantor_bayar' => 'Kantor Bayar',
+            'pendana' => 'Pendana',
             'plafond_min' => 'Plafond min',
             'plafond_max' => 'Plafond max',
             'tenor_max' => 'Tenor max',

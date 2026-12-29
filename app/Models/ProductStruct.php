@@ -12,6 +12,7 @@ class ProductStruct extends Model
     protected $fillable = [
         'produk',
         'kantor_bayar',
+        'pendana',
         'plafond_min',
         'plafond_max',
         'tenor_max',

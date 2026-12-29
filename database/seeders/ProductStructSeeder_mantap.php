@@ -15,6 +15,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Platinum-Sendiri',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 10000000,
                 'plafond_max' => 250000000,
                 'tenor_max' => 120,
@@ -36,6 +37,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Platinum-Janda',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 10000000,
                 'plafond_max' => 100000000,
                 'tenor_max' => 96,
@@ -57,6 +59,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Platinum-Duda',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 10000000,
                 'plafond_max' => 600000000,
                 'tenor_max' => 96,
@@ -78,6 +81,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Platinum-Yatim',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 5000000,
                 'plafond_max' => 500000000,
                 'tenor_max' => 36,
@@ -99,6 +103,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Regular-Sendiri',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1000000,
                 'plafond_max' => 500000000,
                 'tenor_max' => 180,
@@ -120,6 +125,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Regular-Janda',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1000000,
                 'plafond_max' => 200000000,
                 'tenor_max' => 180,
@@ -141,6 +147,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-Regular-Duda',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1000000,
                 'plafond_max' => 200000000,
                 'tenor_max' => 180,
@@ -162,6 +169,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-SG-Sendiri',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1500000,
                 'plafond_max' => 30000000,
                 'tenor_max' => 36,
@@ -183,6 +191,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-SG-Janda',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1500000,
                 'plafond_max' => 30000000,
                 'tenor_max' => 36,
@@ -204,6 +213,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-SG-Duda',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1500000,
                 'plafond_max' => 30000000,
                 'tenor_max' => 36,
@@ -225,6 +235,7 @@ class ProductStructSeeder_mantap extends Seeder
             [
                 'produk' => 'AT-MANTAP-SG-Yatim',
                 'kantor_bayar' => 'MANTAP',
+                'pendana' => 'AT',
                 'plafond_min' => 1500000,
                 'plafond_max' => 30000000,
                 'tenor_max' => 36,
@@ -255,6 +266,7 @@ class ProductStructSeeder_mantap extends Seeder
             $rows,
             ['produk'],
             [
+                'pendana',
                 'plafond_min',
                 'plafond_max',
                 'tenor_max',

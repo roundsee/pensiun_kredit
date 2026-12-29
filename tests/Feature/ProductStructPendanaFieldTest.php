@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DataSimulasi;
+use App\Models\ProductStruct;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\SimulasiDetailRumusService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ProductStructPendanaFieldTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeAdminUser(): User
+    {
+        $role = Role::query()->firstOrCreate(
+            ['slug' => User::ROLE_ADMIN],
+            ['name' => 'Admin'],
+        );
+
+        return User::factory()->create(['role_id' => $role->id]);
+    }
+
+    public function test_pendana_is_saved_from_rac_create_form_and_normalized_to_uppercase(): void
+    {
+        $response = $this->actingAs($this->makeAdminUser())->post(route('pam.store'), [
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'at',
+            'plafond_min' => 1000000,
+        ]);
+
+        $response->assertRedirect(route('pam.index'));
+        $this->assertDatabaseHas('product_struct', [
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'pendana' => 'AT',
+        ]);
+    }
+
+    public function test_pendana_is_updated_from_rac_edit_form(): void
+    {
+        $struct = ProductStruct::query()->create([
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'AT',
+        ]);
+
+        $response = $this->actingAs($this->makeAdminUser())->put(route('pam.update', $struct), [
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'CKB',
+        ]);
+
+        $response->assertRedirect(route('pam.index'));
+        $this->assertSame('CKB', $struct->fresh()->pendana);
+    }
+
+    public function test_pendana_shows_in_rac_list_and_form_options(): void
+    {
+        $struct = ProductStruct::query()->create([
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'ZZT',
+        ]);
+
+        $admin = $this->makeAdminUser();
+
+        $this->actingAs($admin)
+            ->get(route('pam.index'))
+            ->assertOk()
+            ->assertSee('<td>ZZT</td>', false);
+
+        // Master pendana kosong di test: opsi dropdown memakai alias bawaan.
+        $this->actingAs($admin)
+            ->get(route('pam.create'))
+            ->assertOk()
+            ->assertSee('<option value="AT"', false)
+            ->assertSee('<option value="CKB"', false);
+
+        // Nilai pendana existing yang tidak ada di master tetap muncul di form edit.
+        $this->actingAs($admin)
+            ->get(route('pam.edit', $struct))
+            ->assertOk()
+            ->assertSee('<option value="ZZT"', false);
+    }
+
+    public function test_pendana_appears_in_product_struct_detail_rumus(): void
+    {
+        ProductStruct::query()->create([
+            'produk' => 'CKB-KB-Platinum-Sendiri',
+            'kantor_bayar' => 'KB',
+            'pendana' => 'CKB',
+            'plafond_min' => 1000000,
+            'plafond_max' => 300000000,
+            'tenor_max' => 120,
+            'rate_percent' => 0.16,
+            'sort_order' => 1,
+        ]);
+
+        $simulasi = DataSimulasi::query()->create([
+            'status' => 'trial',
+            'nama_debitur' => 'Pendana Test',
+            'produk' => 'Platinum',
+            'jenis_pensiun' => 'Sendiri',
+            'bank_tujuan' => 'KB',
+            'detail_rumus' => [],
+        ]);
+
+        $rows = app(SimulasiDetailRumusService::class)->buildProductStructDetail($simulasi->getAttributes());
+
+        $pendanaRow = collect($rows)->firstWhere('label', 'Pendana');
+        $this->assertNotNull($pendanaRow);
+        $this->assertSame('CKB', $pendanaRow['value']);
+    }
+}
