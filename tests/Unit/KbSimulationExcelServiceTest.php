@@ -613,6 +613,50 @@ class KbSimulationExcelServiceTest extends TestCase
         $this->assertEqualsWithDelta(0.20, (float) $percent, 0.0000001);
     }
 
+    public function test_it_falls_back_to_existing_bank_insurance_rate_for_new_pendana_without_specific_rate(): void
+    {
+        // Tarif MANTAP existing (ternormalisasi berpendana AT oleh migrasi).
+        InsuranceRate::query()->create([
+            'product' => 'Platinum',
+            'bank_tujuan' => 'MANTAP',
+            'pendana' => 'AT',
+            'tenor' => 60,
+            'usia' => null,
+            'premium_per_million' => 55,
+        ]);
+        // Tarif generik yang seharusnya kalah dari tarif bank bersama.
+        InsuranceRate::query()->create([
+            'product' => 'Platinum',
+            'bank_tujuan' => null,
+            'pendana' => null,
+            'tenor' => null,
+            'usia' => null,
+            'premium_per_million' => 100,
+        ]);
+        // Tarif khusus KS per usia.
+        InsuranceRate::query()->create([
+            'product' => 'Platinum',
+            'bank_tujuan' => null,
+            'pendana' => 'KS',
+            'tenor' => null,
+            'usia' => '70-74',
+            'premium_per_million' => 200,
+        ]);
+
+        $service = new KbSimulationExcelService();
+        $method = new \ReflectionMethod($service, 'resolveInsurancePercent');
+        $method->setAccessible(true);
+
+        // FB-MANTAP belum punya tarif khusus: memakai tarif MANTAP existing
+        // tanpa perlu input baru.
+        $fbPercent = $method->invoke($service, 'MANTAP', 'Platinum', 60, 72, 'FB');
+        $this->assertEqualsWithDelta(0.055, (float) $fbPercent, 0.0000001);
+
+        // KS tetap menang atas tarif bank bersama bila tarif khususnya ada.
+        $ksPercent = $method->invoke($service, 'MANTAP', 'Platinum', 60, 72, 'KS');
+        $this->assertEqualsWithDelta(0.20, (float) $ksPercent, 0.0000001);
+    }
+
     public function test_calculate_uses_ks_insurance_rate_for_ks_pendana(): void
     {
         ProductStruct::query()->create([

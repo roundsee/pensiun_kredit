@@ -63,24 +63,7 @@ class ProductStructController extends Controller
             ->values()
             ->all();
 
-        $pendanaFilterOptions = ProductStruct::query()
-            ->whereNotNull('pendana')
-            ->where('pendana', '!=', '')
-            ->select('pendana')
-            ->distinct()
-            ->orderBy('pendana')
-            ->pluck('pendana')
-            ->map(fn ($value) => trim((string) $value))
-            ->filter()
-            ->values()
-            ->all();
-
-        // BPRKS adalah nama lama pendana KS: tampilkan aliasnya saja,
-        // seperti pendana lain (AT, CKB, ...), dan gabungkan bila keduanya ada.
-        $pendanaFilterOptions = array_values(array_unique(array_map(
-            fn ($value) => strtoupper($value) === 'BPRKS' ? 'KS' : $value,
-            $pendanaFilterOptions
-        )));
+        $pendanaFilterOptions = $this->racPendanaFilterOptions();
 
         $jenisPensiunOptions = $this->racJenisPensiunOptions();
 
@@ -245,6 +228,40 @@ class ProductStructController extends Controller
         $productStruct->delete();
 
         return redirect()->route('pam.index')->with('success', 'Data PAM berhasil dihapus.');
+    }
+
+    /**
+     * Opsi pendana untuk filter RAC: semua alias dari master tabel pendana
+     * (termasuk yang belum dipakai row product_struct mana pun, mis. FB),
+     * ditambah nilai aktual di product_struct yang belum ada di master.
+     * BPRKS adalah nama lama pendana KS: digabung ke alias KS.
+     *
+     * @return array<int, string>
+     */
+    private function racPendanaFilterOptions(): array
+    {
+        $options = $this->pendanaOptions();
+
+        $structValues = ProductStruct::query()
+            ->whereNotNull('pendana')
+            ->where('pendana', '!=', '')
+            ->select('pendana')
+            ->distinct()
+            ->orderBy('pendana')
+            ->pluck('pendana')
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->values()
+            ->all();
+
+        foreach ($structValues as $value) {
+            $alias = strtoupper($value) === 'BPRKS' ? 'KS' : $value;
+            if (! in_array($alias, $options, true)) {
+                $options[] = $alias;
+            }
+        }
+
+        return $options;
     }
 
     /**

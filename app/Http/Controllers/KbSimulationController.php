@@ -919,17 +919,18 @@ public function store(Request $request): JsonResponse
                 $result = $this->kbSimulationExcelService->calculate($input);
             }
 
-            $persistPayload = $this->filterPersistPayloadForDataSimulasi(array_merge($input, $result));
-            $saved = DataSimulasi::query()->create($persistPayload);
-            Log::info('Data simulasi KB berhasil disimpan dengan ID: ' . $saved->id);
+            $saved = $this->persistDataSimulasi(array_merge($input, $result));
+            $isUpdate = filled($input['id'] ?? null);
 
             return response()->json([
-                'message' => 'Data simulasi KB berhasil disimpan.',
+                'message' => $isUpdate
+                    ? 'Data simulasi KB berhasil diperbarui.'
+                    : 'Data simulasi KB berhasil disimpan.',
                 'code' => 'SAVE_OK',
                 'id' => $saved->id,
                 'data' => $saved,
                 'display' => $this->buildDisplayResult($result),
-            ], 201);
+            ], $isUpdate ? 200 : 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'message' => 'Validasi input gagal.',
@@ -987,20 +988,20 @@ public function store(Request $request): JsonResponse
         }
 
         // ==================== LANGSUNG MERGE DAN SAVE ====================
-        // Gabungkan data input (nama, no pensiun, dll) dan hasil perhitungan keuangan
-        $persistPayload = $this->filterPersistPayloadForDataSimulasi(array_merge($input, $result));
-
-        // Langsung simpan ke database tanpa limitcheck
-        $saved = DataSimulasi::query()->create($persistPayload);
-        Log::info('Data simulasi KB berhasil disimpan dengan ID: ' . $saved->id);
+        // Gabungkan data input (nama, no pensiun, dll) dan hasil perhitungan keuangan.
+        // Bila ada `id` (mode edit), baris yang sama diperbarui, bukan insert baru.
+        $saved = $this->persistDataSimulasi(array_merge($input, $result));
+        $isUpdate = filled($input['id'] ?? null);
         // =================================================================
 
         return response()->json([
-            'message' => 'Data simulasi KB berhasil disimpan.',
+            'message' => $isUpdate
+                ? 'Data simulasi KB berhasil diperbarui.'
+                : 'Data simulasi KB berhasil disimpan.',
             'id' => $saved->id,
             'data' => $saved,
             'display' => $this->buildDisplayResult($result),
-        ], 201);
+        ], $isUpdate ? 200 : 201);
     }
     // public function store(Request $request): JsonResponse
     // {
@@ -1476,9 +1477,45 @@ public function downloadPdfSImulasi(Request $request)
         return $filtered;
     }
 
+    /**
+     * Simpan simulasi: perbarui baris yang ada bila `id` dikirim (mode edit),
+     * jika tidak ada maka buat baris baru. `id` dikeluarkan sebelum proses
+     * filter/persist karena bukan kolom yang boleh diisi pada DataSimulasi.
+     */
+    private function persistDataSimulasi(array $payload): DataSimulasi
+    {
+        $editId = $payload['id'] ?? null;
+        unset($payload['id']);
+
+        $persistPayload = $this->filterPersistPayloadForDataSimulasi($payload);
+
+        if ($editId !== null && $editId !== '') {
+            $saved = DataSimulasi::query()->find((int) $editId);
+            if ($saved === null) {
+                throw new \RuntimeException('Data simulasi yang akan diperbarui tidak ditemukan.');
+            }
+
+            // `status` bukan bagian dari storeRules, jangan turunkan status
+            // record yang sudah berjalan menjadi "trial" saat proses edit.
+            unset($persistPayload['status']);
+
+            $saved->fill($persistPayload);
+            $saved->save();
+            Log::info('Data simulasi KB berhasil diperbarui dengan ID: ' . $saved->id);
+
+            return $saved;
+        }
+
+        $saved = DataSimulasi::query()->create($persistPayload);
+        Log::info('Data simulasi KB berhasil disimpan dengan ID: ' . $saved->id);
+
+        return $saved;
+    }
+
     private function storeRules(): array
     {
         return [
+            'id' => ['nullable', 'integer', 'exists:data_simulasi,id'],
             'produk' => ['required', 'string', 'max:100'],
             'jenis_pensiun' => ['required', 'string', 'max:100'],
            'mutasi' => ['nullable', 'string', 'in:Mutasi,Non Mutasi,MUTASI,NON MUTASI,mutasi,non mutasi'],

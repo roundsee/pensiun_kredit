@@ -1423,9 +1423,16 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
     this.errorMessage = ''; 
     
     try {
+        // Sinkronkan blokir ke hasil sebelum payload disusun agar
+        // amount_blokir_angsuran mengikuti pilihan Blokir terakhir pengguna.
+        this.applySpecialBlokirRule();
+
+        // Hasil (termasuk initialData saat edit / respons hitung yang telat)
+        // hanya boleh mengisi field hasil. Semua field input diambil dari form
+        // supaya perubahan pengguna tidak kalah oleh nilai lama dari database.
         const payload = {
-            ...this.form,
             ...this.hasil,
+            ...this.form,
             bank_tujuan: this.form.bank_tujuan,
             bank_asal: this.form.bank_asal,
             instansi: this.form.instansi,
@@ -1437,6 +1444,7 @@ console.log('=== recalculateRealtimeTenorMax() Dipicu ===', {
             nama_debitur: this.form.nama_debitur,
             extra_premi: this.form.extra_premi || this.hasil.extra_premi || 0,
             nomor_pensiun: this.form.nomor_pensiun,
+            blokir_angsuran: this.form.blokir_angsuran,
             id: this.editDataSimulasiId || null
         };
 

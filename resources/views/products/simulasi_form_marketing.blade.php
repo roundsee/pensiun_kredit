@@ -1039,16 +1039,26 @@ function kbSimulasiForm() {
             this.errorMessage = ''; 
             
             try {
+                // Hasil (initialData saat edit / respons hitung yang telat) hanya
+                // boleh mengisi field hasil; field input diambil dari form agar
+                // perubahan pengguna tidak kalah oleh nilai lama dari database.
                 const payload = {
-                    ...this.form,
                     ...this.hasil,
+                    ...this.form,
                     bank_tujuan: this.form.bank_tujuan,
                     bank_asal: this.form.bank_asal,
                     instansi: this.form.instansi,
                     nama_debitur: this.form.nama_debitur,
                     nomor_pensiun: this.form.nomor_pensiun,
+                    blokir_angsuran: this.form.blokir_angsuran,
                     id: this.editDataSimulasiId || null
                 };
+
+                const totalAngsuran = Number(this.hasil.total_angsuran);
+                if (this.hasil.total_angsuran !== undefined && this.hasil.total_angsuran !== null
+                    && this.hasil.total_angsuran !== '' && Number.isFinite(totalAngsuran)) {
+                    payload.amount_blokir_angsuran = Number(this.form.blokir_angsuran || 1) * totalAngsuran;
+                }
                 
                 console.log('Payload dikirim ke store:', payload);
 

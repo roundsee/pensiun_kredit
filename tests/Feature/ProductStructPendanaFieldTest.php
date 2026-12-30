@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DataSimulasi;
+use App\Models\Pendana;
 use App\Models\ProductStruct;
 use App\Models\Role;
 use App\Models\User;
@@ -374,5 +375,30 @@ class ProductStructPendanaFieldTest extends TestCase
             ->assertRedirect(route('pam.index'));
 
         $this->assertEqualsWithDelta(90000.0, (float) $struct->fresh()->materai, 0.01);
+    }
+
+    public function test_rac_pendana_filter_includes_master_aliases_even_without_struct_rows(): void
+    {
+        // Master pendana (terisi oleh migrasinya) berisi FB (FundBank), dan
+        // ditambah alias baru di sini. Keduanya belum dipakai product_struct
+        // mana pun, tetapi tetap harus muncul di filter.
+        Pendana::query()->create([
+            'nama_pendana' => 'Pendana Baru',
+            'alias_pendana' => 'NEWX',
+        ]);
+
+        ProductStruct::query()->create([
+            'produk' => 'AT-MANTAP-Platinum-Sendiri',
+            'kantor_bayar' => 'MANTAP',
+            'pendana' => 'AT',
+        ]);
+
+        $this->actingAs($this->makeAdminUser())
+            ->get(route('pam.index'))
+            ->assertOk()
+            ->assertSee('<option value="FB"', false)
+            ->assertSee('<option value="NEWX"', false)
+            // Nilai aktual di product_struct yang tidak ada di master ikut digabung.
+            ->assertSee('<option value="AT"', false);
     }
 }

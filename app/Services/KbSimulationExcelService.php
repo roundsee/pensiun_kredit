@@ -923,19 +923,32 @@ class KbSimulationExcelService
                 $candidatePools[] = $pendanaRows;
             }
 
-            // Berikutnya tarif bank lama tanpa pendana, lalu tarif generik.
-            // Row berpendana lain sengaja tidak dipakai agar tarif pendana
-            // lain (mis. AT) tidak terpakai untuk simulasi KS.
+            // Berikutnya tarif bank lama tanpa pendana.
             $bankRows = $rows->filter(fn (InsuranceRate $row) => $rowPendanaKey($row) === ''
                 && $bankKey !== '' && $rowBankKey($row) === $bankKey);
             if ($bankRows->isNotEmpty()) {
                 $candidatePools[] = $bankRows;
             }
 
+            // Tarif bank existing berpendana lain dipakai bersama: pendana
+            // baru (mis. FB) yang belum punya tarif khusus otomatis memakai
+            // tarif bank existing (mis. MANTAP/AT) tanpa perlu input baru.
+            // Tarif khusus pendana di atas tetap menang bila ada.
+            $bankSharedRows = $rows->filter(fn (InsuranceRate $row) => $bankKey !== ''
+                && $rowBankKey($row) === $bankKey);
+            if ($bankSharedRows->isNotEmpty()) {
+                $candidatePools[] = $bankSharedRows;
+            }
+
             $genericRows = $rows->filter(fn (InsuranceRate $row) => $rowPendanaKey($row) === ''
                 && $rowBankKey($row) === '');
             if ($genericRows->isNotEmpty()) {
                 $candidatePools[] = $genericRows;
+            }
+
+            $genericSharedRows = $rows->filter(fn (InsuranceRate $row) => $rowBankKey($row) === '');
+            if ($genericSharedRows->isNotEmpty()) {
+                $candidatePools[] = $genericSharedRows;
             }
         } else {
             $bankRows = $rows->filter(fn (InsuranceRate $row) => $bankKey !== '' && $rowBankKey($row) === $bankKey);
